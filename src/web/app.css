@@ -220,6 +220,7 @@ body.dragging .card { cursor: grabbing; }
 .about { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .about img { width: 64px; height: 64px; }
 .about h2 { margin: 0; }
+.about-name { flex: 1; min-width: 0; }
 .keys { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; }
 .key-row { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #444; }
 kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #dedede; background: #f7f7f7; font: 12px -apple-system, sans-serif; text-align: center; color: #333; }

@@ -81,6 +81,7 @@
     scriptFile = file;
     S = { ...TP.state.settings, ...TP.session };
     P.open = true;
+    holdUpdates(true);
     build(file);
     document.getElementById('library').classList.add('hidden');
     root.classList.remove('hidden');
@@ -100,11 +101,18 @@
     raf = requestAnimationFrame(frame);
   };
 
+  // A new version found while a script is on screen must not cover it: the shell
+  // keeps the notice until the script is closed.
+  function holdUpdates(on) {
+    Promise.resolve(TP.native.call('updates.hold', { on })).catch(() => {});
+  }
+
   P.close = function () {
     if (!P.open) return;
     pause();
     cancelAnimationFrame(raf);
     P.open = false;
+    holdUpdates(false);
     root.classList.add('hidden');
     root.replaceChildren();
     document.getElementById('library').classList.remove('hidden');

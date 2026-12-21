@@ -314,7 +314,13 @@
       ['Esc', 'Volver a la biblioteca'],
     ];
     return [
-      h('div.about', h('img', { src: 'icon.png', alt: '' }), h('div', h('h2', 'TeleProm'), h('div.set-hint', 'Versión ' + ((info && info.version) || '…')))),
+      h(
+        'div.about',
+        h('img', { src: 'icon.png', alt: '' }),
+        h('div.about-name', h('h2', 'TeleProm'), h('div.set-hint', 'Versión ' + ((info && info.version) || '…'))),
+        // The native updater answers with its own window: a newer version to install, or that this one is the latest.
+        h('button.btn.outline.small', { onclick: () => TP.native.call('updates.check') }, 'Buscar actualizaciones…')
+      ),
       h('p.set-intro', 'Un teleprompter que funciona como un karaoke: el guion es una partitura (la voz sube, baja, se apoya y respira) y el texto avanza con tu voz, a un ritmo marcado o solo.'),
       h('p.set-note', 'Idea de Jordi Querol y Jordi Pàmies. La técnica de musicalidad de los guiones es de Jordi Querol.'),
       h('h4', 'Atajos en el teleprompter'),

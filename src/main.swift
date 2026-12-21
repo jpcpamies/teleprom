@@ -11,7 +11,9 @@
 //   the Claude Code command (`claude -p`) that the user has installed and signed in to,
 //   to put the musicality marks on a plain script;
 // - speech recognition (Speech framework), streamed to the web app so the text
-//   advances with the voice.
+//   advances with the voice;
+// - updates (Sparkle, in Contents/Frameworks): looks for a new version at launch and once
+//   a day, and installs it from its own window. Feed and public key are in Info.plist.
 //
 // Development helpers:
 //   TeleProm --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json]   (prints window.__out)
@@ -22,6 +24,7 @@ import WebKit
 import Speech
 import AVFoundation
 import PDFKit
+import Sparkle
 
 // MARK: - Paths and arguments
 
@@ -694,15 +697,22 @@ final class SpeechListener {
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, SPUStandardUserDriverDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private let speech = SpeechListener()
     private var madeBackup = false
     private var claudeRuns: [String: ClaudeRun] = [:]
     private var claudeLogin: ClaudeLogin?
+    private var updates: SPUStandardUpdaterController?
+    private var reading = false         // a script is on screen (the page says so)
+    private var updateWaiting = false   // a new version was found while reading
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // The updater starts its daily check here. Snapshot runs (development) stay offline.
+        if argument("--snapshot") == nil {
+            updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+        }
         buildMenu()
 
         let config = WKWebViewConfiguration()
@@ -750,6 +760,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         webView.loadFileURL(webDir.appendingPathComponent("index.html"), allowingReadAccessTo: webDir)
 
         if let out = argument("--snapshot") { scheduleSnapshot(to: out) }
+        // Besides the daily check, look for a new version at every launch. Silent unless there is one.
+        updates?.updater.checkForUpdatesInBackground()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -951,6 +963,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             board.clearContents()
             replyHandler(board.setString(body["text"] as? String ?? "", forType: .string), nil)
 
+        case "updates.check":
+            guard let updates else { replyHandler(false, nil); return }
+            updates.checkForUpdates(nil)
+            replyHandler(true, nil)
+
+        case "updates.hold":
+            // The page tells when a script is on screen. A version found meanwhile waits
+            // (see the delegate methods below) and is shown when the script is closed.
+            reading = body["on"] as? Bool ?? false
+            if !reading, updateWaiting {
+                updateWaiting = false
+                updates?.checkForUpdates(nil)
+            }
+            replyHandler(true, nil)
+
         case "url.open":
             if let s = body["url"] as? String, let url = URL(string: s), ["https", "http", "x-apple.systempreferences"].contains(url.scheme ?? "") {
                 NSWorkspace.shared.open(url)
@@ -993,6 +1020,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         decisionHandler(.cancel)
     }
 
+    // MARK: Updates
+
+    // Sparkle shows a version found by a scheduled check on its own, except while a script
+    // is on screen: its window must never cover a reading. Then it waits for `updates.hold`.
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        !reading
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        if !handleShowingUpdate { updateWaiting = true }
+    }
+
+    func standardUserDriverWillFinishUpdateSession() { updateWaiting = false }
+
     // MARK: Menu
 
     private func buildMenu() {
@@ -1005,8 +1048,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
             let i = NSMenuItem(title: title, action: action, keyEquivalent: key); i.keyEquivalentModifierMask = mods; return i
         }
+        // The updater enables and disables its own menu item; without it (snapshot runs) it stays off.
+        let checkForUpdates = item("Buscar actualizaciones…", #selector(SPUStandardUpdaterController.checkForUpdates(_:)))
+        checkForUpdates.target = updates
         add("TeleProm", [
             item("Acerca de TeleProm", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            checkForUpdates,
             .separator(),
             item("Ajustes…", #selector(openSettings), ","),
             .separator(),
