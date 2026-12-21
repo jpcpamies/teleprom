@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## Sin publicar
+
+- Botón «+» en la biblioteca: además de añadir carpetas, permite pegar o escribir un texto cualquiera (también con Archivo › Nuevo texto, ⌘N). Se guarda en «Mis textos», dentro de la app, y se puede mover a la papelera desde su menú.
+- «Adaptar» con Claude: en un guion sin marcas (texto, Markdown, Word, RTF, PDF o un texto pegado), un botón en el teleprompter y la opción «Adaptar con Claude» del botón derecho le ponen la musicalidad de un toque, con el skill `guion-teleprom`: emoción por secciones, flechas de voz, pausas y palabras apoyadas.
+- El texto adaptado es idéntico al original: la app coloca las marcas de Claude sobre las palabras originales y no guarda nada si el texto no coincide letra por letra. La versión adaptada se guarda como un HTML nuevo junto al original, que no se modifica, y se abre en el teleprompter.
+- La conexión usa el Claude Code instalado en el Mac, con la sesión del usuario: TeleProm no pide ni guarda ninguna clave. Ajustes › Claude muestra el estado de la conexión; si falta Claude Code o la sesión, la app lo dice y ofrece instalarlo o iniciar sesión.
+
 ## 0.1.3 — 2026-12-21
 
 - Tamaño del texto de 20 a 100 %: al 100 % la línea más larga ocupa todo el ancho de la ventana, y cada valor por debajo se mantiene tal cual.

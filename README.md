@@ -32,6 +32,7 @@ Idea de Jordi Querol y Jordi Pàmies. La técnica de musicalidad del texto es de
 </p>
 
 - **Carpetas**: añade una o varias carpetas donde guardas los guiones. TeleProm las lee; nunca modifica ni mueve tus archivos.
+- **Textos sueltos**: con el botón **+** (o ⌘N) pegas o escribes un texto cualquiera. Se guarda en «Mis textos», dentro de la app.
 - **Formatos**: HTML, Markdown, texto, Word (`.docx`, `.doc`), RTF y PDF. Los chips bajo el buscador filtran por formato.
 - **Categorías**: créalas, mueve los guiones con el botón derecho o arrastrándolos, pliégalas y reordénalas. Sin categorías, se ven todos los guiones juntos.
 - **Etiquetas** y **Completados**: etiqueta un guion y márcalo como completado cuando ya lo hayas grabado.
@@ -76,6 +77,15 @@ Atajos: `Espacio` reproducir o pausar · `↑ ↓` ritmo · `← →` línea ant
 
 TeleProm entiende estas marcas en HTML, Markdown, texto (con las palabras apoyadas en MAYÚSCULAS), Word y RTF. Un texto sin marcas también se puede leer: se muestra tal cual.
 
+### Adaptar un guion con Claude, de un toque
+
+Abre un guion sin marcas (texto, Markdown, Word, RTF, PDF o un texto pegado con **+**) y pulsa **Adaptar**, arriba a la derecha del teleprompter. También está en la biblioteca: botón derecho sobre el guion › **Adaptar con Claude**. Claude aplica el skill `guion-teleprom`: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan.
+
+- **El texto no cambia.** TeleProm coloca las marcas de Claude sobre las palabras originales y, si el texto de Claude no coincide letra por letra con el tuyo, no guarda nada.
+- **El original no se toca.** La versión adaptada se guarda como un archivo nuevo junto al original (`Nombre - TeleProm.html`) y se abre en el teleprompter.
+- **Sin claves.** TeleProm usa el [Claude Code](https://claude.com/claude-code) que tengas instalado en el Mac, con tu sesión y tu plan de Claude: no pide ni guarda contraseñas ni claves. Si falta Claude Code o la sesión, la app lo dice y te lleva a instalarlo o a iniciar sesión. El estado se ve en **Ajustes › Claude**.
+- A Claude solo se le envía el texto del guion que adaptas.
+
 ### Crear los guiones con un asistente de IA
 
 En **Ajustes → Skills** se descarga el skill `guion-teleprom`. Con él, un asistente (Claude u otro) convierte cualquier texto en un guion con musicalidad **sin cambiar ni una palabra**: el script que lo acompaña comprueba palabra por palabra que el texto es idéntico al original antes de escribir el HTML.
@@ -92,6 +102,7 @@ La primera vez que abres TeleProm, una guía de cuatro pasos te lleva por esos p
 
 - macOS 10.15 Catalina o posterior.
 - Mac con Apple silicon o Intel.
+- Para «Adaptar» con Claude: [Claude Code](https://claude.com/claude-code) instalado y con la sesión iniciada. El resto de la app funciona sin él.
 
 ## Instalación
 
@@ -133,10 +144,18 @@ scripts/release.sh
 
 ### Desarrollo
 
-Toda la interfaz es una web local (`src/web`) dentro de un `WKWebView`; `src/main.swift` es la carcasa nativa (archivos, conversión de Word/RTF/PDF, reconocimiento de voz). La web también se puede abrir en un navegador con datos de prueba:
+Toda la interfaz es una web local (`src/web`) dentro de un `WKWebView`; `src/main.swift` es la carcasa nativa (archivos, conversión de Word/RTF/PDF, reconocimiento de voz, llamada a `claude`). La web también se puede abrir en un navegador con datos de prueba:
 
 ```bash
 python3 -m http.server 8765
 ```
 
-y después `http://localhost:8765/src/web/index.html`.
+y después `http://localhost:8765/src/web/index.html`. En el navegador, «Adaptar» lo responde un Claude simulado.
+
+Para probar «Adaptar» en la app sin cuenta de Claude, `scripts/fake-claude` hace de `claude` (la variable `FAKE_CLAUDE` simula sesión cerrada, errores o un texto cambiado):
+
+```bash
+TELEPROM_CLAUDE_BIN="$PWD/scripts/fake-claude" /Applications/TeleProm.app/Contents/MacOS/TeleProm
+```
+
+TeleProm no es un producto de Anthropic ni está avalado por ella.
