@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Stand-in for the `claude` command, to try TeleProm's «Adaptar» without an account.
+
+    TELEPROM_CLAUDE_BIN="$PWD/scripts/fake-claude" build/stage.noindex/TeleProm.app/Contents/MacOS/TeleProm
+
+It answers the three calls the app makes (`auth status`, `auth login`, `-p …`) and marks
+the script by its punctuation alone. FAKE_CLAUDE says how it behaves:
+    ok (default) · logged-out · changed (alters a word) · error (fails) · slow
+"""
+import json
+import os
+import re
+import sys
+import time
+
+MODE = os.environ.get("FAKE_CLAUDE", "ok")
+args = sys.argv[1:]
+
+
+def emit(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def mark(prompt: str) -> str:
+    m = re.search(r"<guion>\n(.*?)\n</guion>", prompt, re.S)
+    text = m.group(1) if m else ""
+    out = ["## CERCANÍA 2 | calma, de tú a tú"]
+    for p, para in enumerate(re.split(r"\n\s*\n", text)):
+        flat = " ".join(l for l in para.split("\n") if l.strip() and not l.startswith("# "))
+        lines = re.findall(r"[^,.;:!?…]+[,.;:!?…]*\s*", flat)
+        if not lines:
+            continue
+        if p == 2:
+            out += ["", "## CONVICCIÓN 3 | firme, mirando a cámara"]
+        elif p:
+            out.append("")
+        for line in lines:
+            line = line.strip()
+            words = line.split(" ")
+            i = max(range(len(words)), key=lambda k: len(words[k]))
+            words[i] = re.sub(r"^(\W*)(.*?)(\W*)$", r"\1*\2*\3", words[i])
+            arrow = {".": "▼ //", "!": "▼ //", ":": "► //", "?": "▲ //"}.get(line[-1], "▲ /")
+            out.append(arrow + " " + " ".join(words))
+    return "\n".join(out)
+
+
+if args[:2] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": MODE != "logged-out", "authMethod": "claude.ai", "subscriptionType": "max"}))
+elif args[:2] == ["auth", "login"]:
+    print("Opening browser to sign in…")
+    time.sleep(2)
+    print("Login successful.")
+elif "-p" in args:
+    prompt = sys.stdin.read()
+    if MODE == "error":
+        emit({"type": "result", "is_error": True, "result": "API Error: 500 something went wrong"})
+        sys.exit(1)
+    text = mark(prompt)
+    if MODE == "changed":
+        text = re.sub(r"(\w{5,})(?!.*\w{5,})", "cambiada", text, count=1, flags=re.S)
+    for line in text.split("\n"):
+        emit({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": line + "\n"}}})
+        time.sleep(0.6 if MODE == "slow" else 0.03)
+    emit({"type": "result", "is_error": False, "result": text})
+else:
+    print("fake-claude: unknown call", args, file=sys.stderr)
+    sys.exit(2)
