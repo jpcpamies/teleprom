@@ -92,16 +92,16 @@ El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera 
 
 ## Instalación
 
-1. Descarga `TeleProm-<versión>.zip` desde [Releases](../../releases/latest).
-2. Haz doble clic en el zip para descomprimirlo.
-3. Arrastra **TeleProm** a la carpeta **Aplicaciones**.
-4. Ábrela. La primera vez, macOS te avisará de que no puede verificar la app (ver abajo).
+1. Descarga `TeleProm-<versión>.dmg` desde [Releases](../../releases/latest).
+2. Ábrelo con doble clic: aparece una ventana con TeleProm, una flecha y la carpeta Aplicaciones.
+3. Arrastra **TeleProm** sobre **Aplicaciones**.
+4. Expulsa el disco «TeleProm» y abre la app desde Aplicaciones. La primera vez, macOS te avisará de que no puede verificarla (ver abajo).
 
 ### Primera apertura: aviso de macOS
 
 TeleProm todavía no está firmada con un certificado de desarrollador de Apple, así que macOS la bloquea la primera vez. Para abrirla:
 
-1. Intenta abrir TeleProm y cierra el aviso.
+1. Intenta abrir TeleProm y cierra el aviso con **Aceptar**. No pulses «Trasladar a la papelera»: eso borra la app recién instalada.
 2. Ve a **Ajustes del Sistema › Privacidad y seguridad**.
 3. Baja hasta el mensaje sobre «TeleProm» y pulsa **Abrir igualmente**.
 4. Confirma con tu contraseña. A partir de ahí se abre con normalidad.
@@ -118,7 +118,7 @@ Solo hacen falta las Command Line Tools de Xcode.
 scripts/build.sh
 ```
 
-Compila, firma e instala `/Applications/TeleProm.app`. Para un zip universal listo para publicar:
+Compila, firma e instala `/Applications/TeleProm.app`. Para la imagen de disco universal lista para publicar (`dist/TeleProm-<versión>.dmg`):
 
 ```bash
 scripts/release.sh
