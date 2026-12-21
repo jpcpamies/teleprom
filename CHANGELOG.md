@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.5 — 2026-12-21
 
 - Actualizaciones automáticas: TeleProm busca una versión nueva al abrirse y una vez al día, y la instala con un clic (la descarga, sustituye la app y la vuelve a abrir). También desde TeleProm › Buscar actualizaciones… y Ajustes › Acerca de. Si estás leyendo un guion, el aviso espera a que lo cierres.
 - Esta versión hay que instalarla a mano una última vez; las siguientes llegarán solas.
