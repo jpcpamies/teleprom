@@ -967,7 +967,8 @@
         break;
       case 'Escape':
         if (document.querySelector('#overlays .menu')) TP.closeMenus();
-        else P.close();
+        // In full screen, Escape leaves full screen; only outside it does it go back to the library.
+        else TP.native.call('window.exitFullscreen').then((was) => was || P.close(), () => P.close());
         break;
       case 'ArrowUp':
         set(paceKey, clamp(Math.round((S[paceKey] + paceStep) * 10) / 10, lim[0], lim[1]));

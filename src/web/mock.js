@@ -73,6 +73,10 @@
         case 'permissions.request':
           this.perms[args.kind] = 'granted';
           return { ...this.perms };
+        case 'window.exitFullscreen':
+          if (!document.fullscreenElement) return false;
+          document.exitFullscreen();
+          return true;
         case 'window.fullscreen':
           if (document.fullscreenElement) document.exitFullscreen();
           else document.documentElement.requestFullscreen().catch(() => {});

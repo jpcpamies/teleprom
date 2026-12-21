@@ -505,6 +505,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             window.toggleFullScreen(nil)
             replyHandler(true, nil)
 
+        case "window.exitFullscreen":
+            // Escape leaves full screen first; the reply says whether there was one to leave.
+            let full = window.styleMask.contains(.fullScreen)
+            if full { window.toggleFullScreen(nil) }
+            replyHandler(full, nil)
+
         case "app.info":
             let info = Bundle.main.infoDictionary ?? [:]
             replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path,
