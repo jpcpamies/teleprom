@@ -1,8 +1,7 @@
 // Builds the app icon as an .iconset:  swiftc icon.swift -o icon && ./icon AppIcon.iconset
-// Style (same family as Cafeína): white tile; main shape filled with a vertical
-// lilac → periwinkle → strong blue gradient, no shadow behind it; details in translucent white "glass".
-// TeleProm: the shape is a prompter screen, the glass details are the word "Tele"
-// and a karaoke bar under it (the left part already "read").
+// Style (same family as Cafeína): white tile, lilac → periwinkle → strong blue gradient.
+// TeleProm: the word "Tele" is the whole icon, caught mid-karaoke: "Tel" already sung
+// (gradient), the last "e" still waiting (pale lilac) with the karaoke ball over it.
 import AppKit
 import CoreText
 
@@ -55,47 +54,27 @@ func drawIcon(_ c: CGContext) {
     c.addPath(CGPath(roundedRect: tile.insetBy(dx: 1, dy: 1), cornerWidth: 184, cornerHeight: 184, transform: nil))
     c.setStrokeColor(rgb(0x000000, 0.07)); c.setLineWidth(2); c.strokePath()
 
-    // 2. Main shape: the prompter screen (wide rounded rectangle). No shadow behind it.
-    let body = CGRect(x: 172, y: 262, width: 680, height: 500)
-    let bodyPath = CGPath(roundedRect: body, cornerWidth: 128, cornerHeight: 128, transform: nil)
-    c.saveGState(); c.addPath(bodyPath); c.clip()
-    // Saturated vertical gradient: lilac at the top, periwinkle in the middle, deep violet-blue at the bottom.
-    c.drawLinearGradient(gradient([rgb(0xC3A8FF), rgb(0xAE95FC), rgb(0x8C8CF9), rgb(0x6F86F9), rgb(0x4A4FF6), rgb(0x3328F4)],
-                                  [0, 0.22, 0.45, 0.62, 0.82, 1]),
-                         start: CGPoint(x: 512, y: body.maxY), end: CGPoint(x: 512, y: body.minY), options: [])
-    // Three colour blooms: lilac top centre, periwinkle left, deep violet-blue bottom.
-    func bloom(_ hex: UInt32, _ a: CGFloat, _ p: CGPoint, _ r: CGFloat) {
-        c.drawRadialGradient(gradient([rgb(hex, a), rgb(hex, 0)], [0, 1]), startCenter: p, startRadius: 0, endCenter: p, endRadius: r, options: [])
-    }
-    bloom(0xC2A4FF, 0.9, CGPoint(x: body.midX + 60, y: body.maxY - body.height * 0.18), 320)
-    bloom(0x7FA4FB, 0.8, CGPoint(x: body.minX + body.width * 0.16, y: body.minY + body.height * 0.52), 260)
-    bloom(0x2C1FF2, 0.7, CGPoint(x: body.midX + 80, y: body.minY + 20), 300)
-    // Soft rim light just inside the outline (clipped, so it only glows inwards).
-    c.saveGState(); c.setShadow(offset: .zero, blur: 18, color: rgb(0xDCE4FF, 0.9))
-    c.addPath(bodyPath); c.setStrokeColor(rgb(0xDCE4FF, 0.55)); c.setLineWidth(10); c.strokePath(); c.restoreGState()
+    // 2. The word is the icon: "Tele" being sung. "Tel" is already lit with the
+    //    lilac → blue gradient, the last "e" is still waiting, and the karaoke ball sits over it.
+    let word = textPath("Tele", size: 372, center: CGPoint(x: 512, y: 468))
+    let wb = word.boundingBoxOfPath
+    let sung = textPath("Tel", size: 372, center: .zero).boundingBoxOfPath.width
+    let sweep = wb.minX + sung + 9
+    // waiting letters
+    c.addPath(word); c.setFillColor(rgb(0xE3DCFA)); c.fillPath()
+    // sung letters
+    c.saveGState()
+    c.clip(to: CGRect(x: 0, y: 0, width: sweep, height: 1024))
+    c.addPath(word); c.clip()
+    c.drawLinearGradient(gradient([rgb(0xC3A8FF), rgb(0xA590FC), rgb(0x7F8AF9), rgb(0x4A4FF6), rgb(0x3328F4)], [0, 0.25, 0.5, 0.8, 1]),
+                         start: CGPoint(x: 512, y: wb.maxY), end: CGPoint(x: 512, y: wb.minY), options: [])
+    c.drawRadialGradient(gradient([rgb(0xD2BBFF, 0.85), rgb(0xD2BBFF, 0)], [0, 1]), startCenter: CGPoint(x: wb.minX + 150, y: wb.maxY - 20),
+                         startRadius: 0, endCenter: CGPoint(x: wb.minX + 150, y: wb.maxY - 20), endRadius: 260, options: [])
     c.restoreGState()
-
-    // 3. Details in frosted "glass".
-    func glass(_ path: CGPath, top: CGFloat = 0.92, bottom: CGFloat = 0.78, halo: CGFloat = 0.5) {
-        let r = path.boundingBoxOfPath
-        c.saveGState()
-        c.setShadow(offset: .zero, blur: 16, color: rgb(0xF0F4FF, 0.55))
-        c.addPath(path); c.setFillColor(rgb(0xEEF2FE, halo)); c.fillPath()
-        c.restoreGState()
-        c.saveGState(); c.addPath(path); c.clip()
-        c.drawLinearGradient(gradient([rgb(0xF4F6FF, top), rgb(0xE6ECFE, bottom)], [0, 1]),
-                             start: CGPoint(x: r.midX, y: r.maxY), end: CGPoint(x: r.midX, y: r.minY), options: [])
-        c.restoreGState()
-        c.addPath(path); c.setStrokeColor(rgb(0xFFFFFF, 0.6)); c.setLineWidth(2); c.strokePath()
-    }
-    c.saveGState(); c.addPath(bodyPath); c.clip()
-    // 3a. The word.
-    glass(textPath("Tele", size: 250, center: CGPoint(x: 512, y: 556)))
-    // 3b. Karaoke bar: the whole line faint, the part already read bright.
-    let bar = CGRect(x: 292, y: 372, width: 440, height: 34)
-    glass(CGPath(roundedRect: bar, cornerWidth: 17, cornerHeight: 17, transform: nil), top: 0.34, bottom: 0.26, halo: 0.12)
-    let read = CGRect(x: bar.minX, y: bar.minY, width: bar.width * 0.58, height: bar.height)
-    glass(CGPath(roundedRect: read, cornerWidth: 17, cornerHeight: 17, transform: nil))
+    // karaoke ball over the next letter
+    let ball = CGRect(x: (sweep + wb.maxX) / 2 - 36, y: wb.maxY + 34, width: 76, height: 76)
+    c.saveGState(); c.addEllipse(in: ball); c.clip()
+    c.drawLinearGradient(gradient([rgb(0xC3A8FF), rgb(0x5A5CF7)], [0, 1]), start: CGPoint(x: ball.midX, y: ball.maxY), end: CGPoint(x: ball.midX, y: ball.minY), options: [])
     c.restoreGState()
 }
 
