@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.1.3 — 2026-12-21
+
+- Tamaño del texto de 20 a 100 %: al 100 % la línea más larga ocupa todo el ancho de la ventana, y cada valor por debajo se mantiene tal cual.
+- Alineación del texto a la izquierda, al centro o a la derecha cuando no ocupa todo el ancho.
+- Dock más amplio y ordenado por secciones: movimiento, al leer, texto, aspecto y metrónomo.
+- «Melodía» y «Marcas» pasan al dock: con Melodía apagada las líneas van rectas y conservan flechas y pausas.
+- El tema intermedio es ahora un pastel lila claro, distinto del oscuro y del blanco.
+- Arreglado el menú de los tres puntos, que salía descolocado.
+- En pantalla completa, Esc sale de la pantalla completa.
+- La imagen de disco explica el aviso de macOS de la primera apertura: tres pasos dibujados en la ventana y un archivo «Primeros pasos» con un botón que abre Ajustes del Sistema.
+
 ## 0.1.2 — 2026-12-21
 
 - Guía de primera apertura: explica los permisos de micrófono y de reconocimiento de voz, muestra su estado en vivo y abre directamente la lista correcta de Ajustes del Sistema, con una ilustración de qué activar.
@@ -7,7 +18,6 @@
 - Aviso con acceso directo a Ajustes cuando macOS no deja leer una carpeta de guiones.
 - Compatible desde macOS 10.15 Catalina.
 - La barra lateral muestra solo el nombre, sin el logo.
-- La imagen de disco explica el aviso de macOS de la primera apertura: tres pasos dibujados en la ventana y un archivo «Primeros pasos» con un botón que abre Ajustes del Sistema.
 
 ## 0.1.1 — 2026-12-21
 
