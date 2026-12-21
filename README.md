@@ -9,6 +9,10 @@
   El guion es una partitura: dice qué leer, y también cómo decirlo.
 </p>
 
+<p align="center">
+  <a href="../../releases/latest"><b>⬇︎ Descargar la última versión</b></a>
+</p>
+
 ---
 
 ## Qué es
@@ -85,6 +89,26 @@ El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera 
 
 - macOS 13 Ventura o posterior.
 - Mac con Apple silicon o Intel.
+
+## Instalación
+
+1. Descarga `TeleProm-<versión>.zip` desde [Releases](../../releases/latest).
+2. Haz doble clic en el zip para descomprimirlo.
+3. Arrastra **TeleProm** a la carpeta **Aplicaciones**.
+4. Ábrela. La primera vez, macOS te avisará de que no puede verificar la app (ver abajo).
+
+### Primera apertura: aviso de macOS
+
+TeleProm todavía no está firmada con un certificado de desarrollador de Apple, así que macOS la bloquea la primera vez. Para abrirla:
+
+1. Intenta abrir TeleProm y cierra el aviso.
+2. Ve a **Ajustes del Sistema › Privacidad y seguridad**.
+3. Baja hasta el mensaje sobre «TeleProm» y pulsa **Abrir igualmente**.
+4. Confirma con tu contraseña. A partir de ahí se abre con normalidad.
+
+## Novedades
+
+Consulta el [registro de cambios](CHANGELOG.md).
 
 ## Compilar
 
