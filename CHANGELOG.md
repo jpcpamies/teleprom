@@ -2,7 +2,7 @@
 
 ## 0.1.1 — 2026-12-21
 
-- Compatible desde macOS 11.3 Big Sur (antes pedía macOS 13).
+- Compatible desde macOS 10.15 Catalina (antes pedía macOS 13).
 - La descarga es ahora una imagen de disco (`.dmg`) con la ventana de arrastrar TeleProm a Aplicaciones.
 - Compilar la app ya no deja copias que aparecían repetidas en Launchpad y Spotlight.
 

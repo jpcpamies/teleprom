@@ -87,7 +87,7 @@ El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera 
 
 ## Requisitos
 
-- macOS 11.3 Big Sur o posterior.
+- macOS 10.15 Catalina o posterior.
 - Mac con Apple silicon o Intel.
 
 ## Instalación
@@ -105,6 +105,8 @@ TeleProm todavía no está firmada con un certificado de desarrollador de Apple,
 2. Ve a **Ajustes del Sistema › Privacidad y seguridad**.
 3. Baja hasta el mensaje sobre «TeleProm» y pulsa **Abrir igualmente**.
 4. Confirma con tu contraseña. A partir de ahí se abre con normalidad.
+
+En macOS 14 o anterior es más corto: clic derecho sobre TeleProm en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
 
 ## Novedades
 
