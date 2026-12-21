@@ -1,0 +1,111 @@
+<p align="center">
+  <img src="docs/icon.png" width="160" alt="Icono de TeleProm">
+</p>
+
+<h1 align="center">TeleProm</h1>
+
+<p align="center">
+  Un teleprompter que funciona como un karaoke.<br>
+  El guion es una partitura: dice qué leer, y también cómo decirlo.
+</p>
+
+---
+
+## Qué es
+
+TeleProm es una app de Mac para grabar vídeo leyendo un guion sin que parezca leído. Muestra el texto con su **musicalidad**: dónde sube y baja la voz, qué palabra se apoya, dónde se respira y con qué emoción se dice cada parte. Y mueve el texto de tres maneras: siguiendo tu voz, marcándote el ritmo como un karaoke o a velocidad fija.
+
+Idea de Jordi Querol y Jordi Pàmies. La técnica de musicalidad del texto es de Jordi Querol.
+
+<p align="center">
+  <img src="docs/teleprompter.png" width="760" alt="Teleprompter en modo karaoke">
+</p>
+
+## Biblioteca
+
+<p align="center">
+  <img src="docs/biblioteca.png" width="760" alt="Biblioteca de guiones">
+</p>
+
+- **Carpetas**: añade una o varias carpetas donde guardas los guiones. TeleProm las lee; nunca modifica ni mueve tus archivos.
+- **Formatos**: HTML, Markdown, texto, Word (`.docx`, `.doc`), RTF y PDF. Los chips bajo el buscador filtran por formato.
+- **Categorías**: créalas, mueve los guiones con el botón derecho o arrastrándolos, pliégalas y reordénalas. Sin categorías, se ven todos los guiones juntos.
+- **Etiquetas** y **Completados**: etiqueta un guion y márcalo como completado cuando ya lo hayas grabado.
+- **Buscador**: ⌘F o `/`.
+
+Las categorías, etiquetas y ajustes se guardan en `~/Library/Application Support/TeleProm/library.json` (con una copia de seguridad en cada arranque).
+
+## Teleprompter
+
+Todo se controla desde el dock inferior, que aparece al bajar el cursor y se esconde al grabar.
+
+<p align="center">
+  <img src="docs/dock.png" width="760" alt="Dock del teleprompter">
+</p>
+
+| Bloque | Opciones |
+| --- | --- |
+| Movimiento | **Voz**: el texto avanza cuando lo dices y te espera si improvisas. **Karaoke**: la app marca el ritmo palabra a palabra, más lento en las palabras apoyadas y en las emociones calmadas. **Fija**: velocidad constante en líneas por minuto, con pasos de 0,1. |
+| Marcar palabras | Ilumina lo ya dicho (voz y karaoke). |
+| Línea de lectura | Arriba, en medio o abajo. |
+| Tamaño | Zoom del texto. En un guion con musicalidad los saltos de línea no cambian nunca. |
+| Color | Contraste (negro), Pastel (oscuro suave) y Papel (claro). |
+| Metrónomo | Pulso visual abajo a la derecha, con clic opcional. |
+| Pantalla | Espejo y pantalla completa. |
+
+Los valores de partida se eligen en **Ajustes** (los tres puntos, arriba a la derecha). Lo que cambies en el dock vale para esa sesión; desde el menú del teleprompter puedes guardarlo como predeterminado.
+
+Atajos: `Espacio` reproducir o pausar · `↑ ↓` ritmo · `← →` línea anterior o siguiente · `+ −` tamaño · `1 2 3` voz, karaoke, fija · `H` marcar palabras · `M` metrónomo · `F` pantalla completa · `R` reiniciar · `Esc` volver.
+
+## Guiones con musicalidad
+
+| Marca | Significado |
+| --- | --- |
+| ▲ | la voz sube |
+| ▼ | la voz baja y cierra |
+| ► | sostener |
+| ▲▲ | pico, más energía |
+| **negrita** | palabra que se apoya |
+| `/` `//` `///` | pausa corta, larga, cambio de párrafo |
+| `◆ EMOCIÓN ●●○ · nota ◆` | emoción e intensidad de la sección |
+
+TeleProm entiende estas marcas en HTML, Markdown, texto (con las palabras apoyadas en MAYÚSCULAS), Word y RTF. Un texto sin marcas también se puede leer: se muestra tal cual.
+
+### Crear los guiones con un asistente de IA
+
+En **Ajustes → Skills** se descarga el skill `guion-teleprom`. Con él, un asistente (Claude u otro) convierte cualquier texto en un guion con musicalidad **sin cambiar ni una palabra**: el script que lo acompaña comprueba palabra por palabra que el texto es idéntico al original antes de escribir el HTML.
+
+En `samples/` hay un mismo guion de ejemplo en cada formato.
+
+## Permisos
+
+El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera vez. El reconocimiento se hace en el propio Mac cuando el idioma lo permite. Karaoke y velocidad fija no necesitan ningún permiso.
+
+## Requisitos
+
+- macOS 13 Ventura o posterior.
+- Mac con Apple silicon o Intel.
+
+## Compilar
+
+Solo hacen falta las Command Line Tools de Xcode.
+
+```bash
+scripts/build.sh
+```
+
+Compila, firma e instala `/Applications/TeleProm.app`. Para un zip universal listo para publicar:
+
+```bash
+scripts/release.sh
+```
+
+### Desarrollo
+
+Toda la interfaz es una web local (`src/web`) dentro de un `WKWebView`; `src/main.swift` es la carcasa nativa (archivos, conversión de Word/RTF/PDF, reconocimiento de voz). La web también se puede abrir en un navegador con datos de prueba:
+
+```bash
+python3 -m http.server 8765
+```
+
+y después `http://localhost:8765/src/web/index.html`.
