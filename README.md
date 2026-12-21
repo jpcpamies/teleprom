@@ -83,7 +83,9 @@ En `samples/` hay un mismo guion de ejemplo en cada formato.
 
 ## Permisos
 
-El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera vez. El reconocimiento se hace en el propio Mac cuando el idioma lo permite. Karaoke y velocidad fija no necesitan ningún permiso.
+El modo **Voz** necesita acceso al micrófono y al reconocimiento de voz. El reconocimiento se hace en el propio Mac cuando el idioma lo permite. Karaoke y velocidad fija no necesitan ningún permiso.
+
+La primera vez que abres TeleProm, una guía de cuatro pasos te lleva por esos permisos: muestra su estado en vivo y, si alguno está desactivado, el botón **Abrir ajustes** abre directamente la lista correcta de Ajustes del Sistema, con una ilustración de qué activar. Se puede repetir desde **Ajustes › Voz y metrónomo › Revisar**.
 
 ## Requisitos
 

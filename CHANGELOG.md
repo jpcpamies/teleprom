@@ -1,8 +1,16 @@
 # Registro de cambios
 
+## 0.1.2 — 2026-12-21
+
+- Guía de primera apertura: explica los permisos de micrófono y de reconocimiento de voz, muestra su estado en vivo y abre directamente la lista correcta de Ajustes del Sistema, con una ilustración de qué activar.
+- Si se deniega un permiso al usar el modo Voz, la guía se abre en ese paso. Los permisos también se revisan desde Ajustes › Voz y metrónomo.
+- Aviso con acceso directo a Ajustes cuando macOS no deja leer una carpeta de guiones.
+- Compatible desde macOS 10.15 Catalina.
+- La barra lateral muestra solo el nombre, sin el logo.
+
 ## 0.1.1 — 2026-12-21
 
-- Compatible desde macOS 10.15 Catalina (antes pedía macOS 13).
+- Compatible desde macOS 11.3 Big Sur (antes pedía macOS 13).
 - La descarga es ahora una imagen de disco (`.dmg`) con la ventana de arrastrar TeleProm a Aplicaciones.
 - Compilar la app ya no deja copias que aparecían repetidas en Launchpad y Spotlight.
 
