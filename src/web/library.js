@@ -107,7 +107,7 @@
         h('h3', 'Nuevo texto'),
         title,
         area,
-        h('div.dialog-actions', h('span.dialog-hint', 'Se guarda en «Mis textos», dentro de la app.'), h('button.btn.ghost', { onclick: close }, 'Cancelar'), add)
+        h('div.dialog-actions', h('span.dialog-hint', 'Se guarda en «Mis textos». Después puedes adaptarlo con Claude.'), h('button.btn.ghost', { onclick: close }, 'Cancelar'), add)
       )
     );
     back.addEventListener('keydown', (e) => {
@@ -141,6 +141,15 @@
       { label: 'Añadir carpeta…', icon: 'folder', onclick: L.addFolder },
     ]);
   }
+
+  /** An adaptation started, moved on or ended: the card of that script shows it. */
+  L.aiChanged = function () {
+    const job = TP.ai.job;
+    const shown = document.querySelector('#library .card.is-busy');
+    if (job && shown && shown.dataset.path === job.path) shown.querySelector('.card-sub').textContent = busyText(job);
+    else if (job || shown) L.render();
+  };
+  const busyText = (job) => 'Adaptando con Claude' + (job.progress ? ' · ' + Math.round(job.progress * 100) + ' %' : '…');
 
   const metaOf = (file) => TP.state.scripts[file.path] || { category: null, tags: [], done: false };
   const allTags = () => {
@@ -242,8 +251,14 @@
   function scriptMenu(file, x, y) {
     const m = metaOf(file);
     const current = categoryOf(file);
+    const busy = !!TP.ai.job && TP.ai.job.path === file.path;
     TP.menu(x, y, [
       { label: 'Abrir en el teleprompter', icon: 'play', onclick: () => TP.prompter.show(file) },
+      busy
+        ? { label: 'Cancelar la adaptación', icon: 'close', onclick: () => TP.ai.cancel() }
+        : TP.ai.offers(file)
+        ? { label: 'Adaptar con Claude', icon: 'spark', onclick: () => TP.ai.adapt(file) }
+        : null,
       '-',
       {
         label: 'Mover a categoría',
@@ -268,7 +283,7 @@
       { label: m.done ? 'Marcar como pendiente' : 'Marcar como completado', icon: m.done ? 'circle' : 'done', onclick: () => toggleDone(file) },
       '-',
       { label: 'Mostrar en el Finder', icon: 'finder', onclick: () => TP.native.call('file.reveal', { path: file.path }) },
-      isOwnText(file) ? { label: 'Mover a la papelera', icon: 'trash', danger: true, onclick: () => trashText(file) } : null,
+      isOwnText(file) && !busy ? { label: 'Mover a la papelera', icon: 'trash', danger: true, onclick: () => trashText(file) } : null,
     ]);
   }
 
@@ -285,6 +300,7 @@
     const m = metaOf(file);
     const fmt = TP.FORMATS[TP.formatOf(file.ext)];
     const folder = folderName(file.folder);
+    const job = TP.ai.job && TP.ai.job.path === file.path ? TP.ai.job : null;
     const sub = [];
     if (folder) {
       const rel = file.dir.slice(file.folder.length).replace(/^\//, '');
@@ -293,10 +309,11 @@
     if (m.seconds) sub.push('≈ ' + TP.fmtTime(m.seconds) + ' min');
     if (file.mtime) sub.push(fmtDate(file.mtime));
     const el = h(
-      'div.card' + (m.done ? '.is-done' : ''),
+      'div.card' + (m.done ? '.is-done' : '') + (job ? '.is-busy' : ''),
       {
         draggable: true,
         title: file.path,
+        'data-path': file.path,
         onclick: () => TP.prompter.show(file),
         oncontextmenu: (e) => {
           e.preventDefault();
@@ -313,9 +330,22 @@
       h(
         'div.card-body',
         h('div.card-title', file.name),
-        h('div.card-sub', sub.join(' · ')),
+        h('div.card-sub', job ? busyText(job) : sub.join(' · ')),
         (m.tags || []).length ? h('div.card-tags', m.tags.map((t) => h('span.tagpill', t))) : null
       ),
+      job
+        ? h(
+            'button.card-btn.stop',
+            {
+              title: 'Cancelar la adaptación',
+              onclick: (e) => {
+                e.stopPropagation();
+                TP.ai.cancel();
+              },
+            },
+            h('i.spin')
+          )
+        : null,
       h(
         'button.card-btn.check',
         {

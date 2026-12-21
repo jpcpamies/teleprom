@@ -29,7 +29,7 @@
 
   const P = (TP.prompter = { open: false });
   let S = {}; // live settings
-  let root, stage, content, guide, dock, topBar, meter, metroEl, countEl, progressEl;
+  let root, stage, content, guide, dock, topBar, meter, metroEl, countEl, progressEl, aiBtn;
   let model, words, spoken, lines;
   let playing = false,
     counting = false,
@@ -54,7 +54,8 @@
     audio = null;
   let hideTimer = 0,
     cursorTimer = 0,
-    scriptPath = null;
+    scriptPath = null,
+    scriptFile = null;
 
   // ---------- open / close ----------
 
@@ -71,7 +72,13 @@
       TP.toast('«' + file.name + '» no tiene texto que leer.');
       return;
     }
+    // Opened over another script (the adapted version replaces the plain one): stop that one first.
+    if (P.open) {
+      pause();
+      cancelAnimationFrame(raf);
+    }
     scriptPath = file.path;
+    scriptFile = file;
     S = { ...TP.state.settings, ...TP.session };
     P.open = true;
     build(file);
@@ -84,6 +91,7 @@
       const meta = TP.meta(file.path);
       meta.words = model.wordCount;
       meta.seconds = Math.round(total);
+      meta.marked = !!model.marked; // the library offers to adapt the ones that are not
       meta.opened = Date.now();
       TP.saveState();
     }
@@ -101,6 +109,19 @@
     root.replaceChildren();
     document.getElementById('library').classList.remove('hidden');
     TP.library && TP.library.render();
+  };
+
+  /** The script on screen, and whether it is being read right now. */
+  P.path = () => (P.open ? scriptPath : null);
+  P.busy = () => playing || counting;
+
+  /** The «Adaptar» button follows the adaptation: idle, or working with its progress. */
+  P.aiChanged = function () {
+    if (!P.open || !aiBtn) return;
+    const job = TP.ai.job && TP.ai.job.path === scriptPath ? TP.ai.job : null;
+    aiBtn.classList.toggle('busy', !!job);
+    aiBtn.title = job ? 'Cancelar la adaptación' : 'Claude marca la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan. El original no se toca.';
+    aiBtn.replaceChildren(job ? h('i.spin') : icon('spark', 16), h('span', job ? 'Adaptando' + (job.progress ? ' · ' + Math.round(job.progress * 100) + ' %' : '…') : 'Adaptar'));
   };
 
   /** Settings changed elsewhere (the settings window): take them unless overridden live. */
@@ -172,12 +193,16 @@
     metroEl = h('div.p-metro', h('i'), h('b'));
     meter = h('div.p-meter');
 
+    // A script without marks can be adapted by Claude in one touch.
+    aiBtn = model.marked || file.builtin ? null : h('button.p-btn.p-ai', { onclick: () => (TP.ai.job && TP.ai.job.path === scriptPath ? TP.ai.cancel() : TP.ai.adapt(scriptFile)) });
     topBar = h(
       'div.p-top.chrome',
       h('button.p-btn', { onclick: P.close, title: 'Volver a la biblioteca (Esc)' }, icon('back', 18), h('span', 'Biblioteca')),
       h('div.p-title', model.title),
+      aiBtn,
       h('button.p-btn.round', { onclick: (e) => topMenu(e), title: 'Más opciones' }, icon('dots', 20))
     );
+    P.aiChanged();
     dock = h('div.dock.chrome');
     buildDock();
 

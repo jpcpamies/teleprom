@@ -6,13 +6,17 @@
 // - the bridge the web app calls (`webkit.messageHandlers.native.postMessage({cmd, …})`):
 //   the library file (JSON in Application Support), folder picking and scanning,
 //   reading scripts (HTML, text, Markdown, PDF, Word, RTF), saving the bundled skills,
-//   the texts typed or pasted into the app;
+//   the texts typed or pasted into the app and the adapted copies of a script;
+// - Claude: the app never talks to Anthropic itself and never sees credentials. It runs
+//   the Claude Code command (`claude -p`) that the user has installed and signed in to,
+//   to put the musicality marks on a plain script;
 // - speech recognition (Speech framework), streamed to the web app so the text
 //   advances with the voice.
 //
 // Development helpers:
 //   TeleProm --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json]   (prints window.__out)
 // loads the app, optionally runs some JavaScript, writes a PNG of the web view and quits.
+//   TELEPROM_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real `claude`.
 import AppKit
 import WebKit
 import Speech
@@ -41,6 +45,13 @@ let stateURL: URL = argument("--state").map { URL(fileURLWithPath: $0) } ?? supp
 /// Texts added with the "+" of the library: plain .txt files next to the library file
 /// (so a `--state` run keeps its own). Created the first time one is saved.
 let textsDir = stateURL.deletingLastPathComponent().appendingPathComponent("Textos")
+
+/// Claude runs here, away from any project, so no project instructions leak into its answers.
+let claudeWorkDir: URL = {
+    let dir = supportDir.appendingPathComponent("claude")
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+}()
 
 let webDir = Bundle.main.resourceURL!.appendingPathComponent("web")
 let skillsDir = Bundle.main.resourceURL!.appendingPathComponent("skills")
@@ -207,10 +218,281 @@ func saveText(title: String, text: String) throws -> [String: Any] {
     return fileEntry(url, folder: textsDir.path)
 }
 
+/// Saves the adapted version of a script as a new HTML next to it. The original is never
+/// touched and an existing file is never replaced. When there is no folder to write to
+/// (the bundled example, a folder macOS keeps read-only), it goes with the app's own texts.
+func saveAdapted(source: String, html: String) throws -> [String: Any] {
+    let original = URL(fileURLWithPath: source)
+    var dir = textsDir
+    var name = "Guion"
+    if !source.hasPrefix("builtin:"), source.hasPrefix("/"), fm.fileExists(atPath: source), scriptExtensions.contains(original.pathExtension.lowercased()) {
+        name = original.deletingPathExtension().lastPathComponent
+        let folder = original.deletingLastPathComponent()
+        if fm.isWritableFile(atPath: folder.path) { dir = folder }
+    }
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    let url = freeURL(in: dir, name: safeFileName(name + " - TeleProm", fallback: "Guion - TeleProm"), ext: "html")
+    try html.write(to: url, atomically: true, encoding: .utf8)
+    return fileEntry(url, folder: dir.path)
+}
+
 /// Only the app's own texts can be sent to the Trash from the app.
 func isOwnText(_ path: String) -> Bool {
     let file = URL(fileURLWithPath: path).standardizedFileURL.path
     return file.hasPrefix(textsDir.standardizedFileURL.path + "/")
+}
+
+// MARK: - Claude (through the user's own Claude Code)
+
+/// A GUI app starts with a bare PATH. The user's shell knows where `claude` and `node` live.
+/// Worked out once, the first time Claude is needed, and never on the main thread.
+enum Shell {
+    static let path: String = {
+        let home = NSHomeDirectory()
+        let fallback = ["\(home)/.npm-global/bin", "\(home)/.local/bin", "\(home)/.claude/local", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        p.arguments = ["-ilc", "printf '\\n__PATH__%s__END__\\n' \"$PATH\""]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return fallback }
+        let deadline = Date().addingTimeInterval(4)
+        while p.isRunning && Date() < deadline { usleep(30_000) }
+        if p.isRunning { p.terminate(); return fallback }
+        let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        if let a = text.range(of: "__PATH__"), let b = text.range(of: "__END__", range: a.upperBound..<text.endIndex) {
+            let found = String(text[a.upperBound..<b.lowerBound])
+            if !found.isEmpty { return found + ":" + fallback }
+        }
+        return fallback
+    }()
+}
+
+func locateClaude() -> String? {
+    if let forced = ProcessInfo.processInfo.environment["TELEPROM_CLAUDE_BIN"], fm.isExecutableFile(atPath: forced) { return forced }
+    for dir in Shell.path.split(separator: ":") {
+        let candidate = String(dir) + "/claude"
+        if fm.isExecutableFile(atPath: candidate) { return candidate }
+    }
+    return nil
+}
+
+func claudeEnvironment() -> [String: String] {
+    var env = ProcessInfo.processInfo.environment
+    env["PATH"] = Shell.path
+    // The app uses the user's subscription login, never an API key that happens to be around.
+    env.removeValue(forKey: "ANTHROPIC_API_KEY")
+    env.removeValue(forKey: "CLAUDECODE")
+    return env
+}
+
+/// Runs a short command of the claude CLI and returns what it printed.
+func runClaude(_ args: [String], timeout: TimeInterval = 20) -> (code: Int32, out: String)? {
+    guard let bin = locateClaude() else { return nil }
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: bin)
+    p.arguments = args
+    p.environment = claudeEnvironment()
+    p.currentDirectoryURL = claudeWorkDir
+    let out = Pipe()
+    p.standardOutput = out
+    p.standardError = out
+    p.standardInput = FileHandle.nullDevice
+    do { try p.run() } catch { return nil }
+    let deadline = Date().addingTimeInterval(timeout)
+    DispatchQueue.global().async { while p.isRunning && Date() < deadline { usleep(50_000) }; if p.isRunning { p.terminate() } }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+}
+
+/// Whether Claude Code is there and signed in. Only what the app needs to explain itself:
+/// never the email or the organisation.
+func claudeStatus() -> [String: Any] {
+    guard locateClaude() != nil else { return ["installed": false] }
+    var result: [String: Any] = ["installed": true]
+    if let status = runClaude(["auth", "status"]), let start = status.out.firstIndex(of: "{"),
+       let json = try? JSONSerialization.jsonObject(with: Data(status.out[start...].utf8)) as? [String: Any] {
+        result["loggedIn"] = json["loggedIn"] as? Bool ?? false
+        result["plan"] = json["subscriptionType"] as? String ?? ""
+    }
+    return result
+}
+
+/// Signing in, out of sight: Claude Code's own `auth login`, started by the app. It opens the
+/// browser, waits there for the user and stores the session itself. The app never sees it:
+/// it only learns whether the command ended well.
+final class ClaudeLogin {
+    private let process = Process()
+    private let input = Pipe()   // kept open: the command waits on it while the browser works
+    private var output = Data()
+    private(set) var cancelled = false
+
+    func start(done: @escaping ([String: Any]) -> Void) {
+        guard let bin = locateClaude() else { done(["ok": false, "error": "no-cli"]); return }
+        process.executableURL = URL(fileURLWithPath: bin)
+        process.arguments = ["auth", "login"]
+        process.environment = claudeEnvironment()
+        process.currentDirectoryURL = claudeWorkDir
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = out
+        process.standardInput = input
+        out.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if !data.isEmpty { DispatchQueue.main.async { self?.output.append(data) } }
+        }
+        process.terminationHandler = { [weak self] p in
+            DispatchQueue.main.async {
+                out.fileHandleForReading.readabilityHandler = nil
+                guard let self else { return }
+                if self.cancelled { done(["ok": false, "error": "cancelled"]); return }
+                // What the command said, without the sign-in address.
+                let said = String(decoding: self.output, as: UTF8.self).split(separator: "\n").filter { !$0.contains("http") }.suffix(3).joined(separator: " ")
+                done(["ok": p.terminationStatus == 0, "error": p.terminationStatus == 0 ? "" : "failed", "detail": String(said.prefix(300))])
+            }
+        }
+        do { try process.run() } catch { done(["ok": false, "error": "failed", "detail": error.localizedDescription]); return }
+        // Nobody signs in after ten minutes: let go of the command.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 600) { [weak self] in self?.cancel() }
+    }
+
+    func cancel() {
+        guard process.isRunning else { return }
+        cancelled = true
+        process.terminate()
+    }
+}
+
+/// One request to Claude. The text arrives in pieces through `onText` (a few times a
+/// second, each call carrying what is new); `done` gets the whole answer.
+final class ClaudeRun {
+    private let process = Process()
+    private var buffer = Data()
+    private var streamed = ""
+    private var unsent = ""
+    private var flushing = false
+    private var final: [String: Any]?
+    private var errText = ""
+    private var finished = false
+    private var cancelled = false
+    private let lock = NSLock()
+
+    func start(prompt: String, system: String, model: String, timeout: TimeInterval, onText: @escaping (String) -> Void, done: @escaping ([String: Any]) -> Void) {
+        guard let bin = locateClaude() else { done(["ok": false, "error": "no-cli"]); return }
+        process.executableURL = URL(fileURLWithPath: bin)
+        // No tools, no MCP servers, none of the user's customisations: text in, text out.
+        process.arguments = ["-p", "--model", model, "--safe-mode", "--strict-mcp-config", "--tools", "", "--no-session-persistence",
+                             "--system-prompt", system, "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
+        process.environment = claudeEnvironment()
+        process.currentDirectoryURL = claudeWorkDir
+        let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = stderr
+
+        stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard let self, !data.isEmpty else { return }
+            self.lock.lock()
+            self.buffer.append(data)
+            var lines: [Data] = []
+            while let nl = self.buffer.firstIndex(of: 0x0A) {
+                lines.append(self.buffer.subdata(in: self.buffer.startIndex..<nl))
+                self.buffer.removeSubrange(self.buffer.startIndex...nl)
+            }
+            self.lock.unlock()
+            for line in lines { self.handle(line: line, onText: onText) }
+        }
+        stderr.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard let self, !data.isEmpty else { return }
+            self.lock.lock(); self.errText += String(decoding: data, as: UTF8.self); self.lock.unlock()
+        }
+        process.terminationHandler = { [weak self] p in
+            guard let self else { return }
+            stdout.fileHandleForReading.readabilityHandler = nil
+            stderr.fileHandleForReading.readabilityHandler = nil
+            let rest = stdout.fileHandleForReading.readDataToEndOfFile()
+            self.lock.lock(); self.buffer.append(rest); let tail = self.buffer; self.buffer = Data(); self.lock.unlock()
+            for line in tail.split(separator: 0x0A) { self.handle(line: Data(line), onText: onText) }
+            self.lock.lock()
+            let already = self.finished; self.finished = true
+            let final = self.final, streamed = self.streamed, err = self.errText, cancelled = self.cancelled
+            self.lock.unlock()
+            if already { return }
+            var reply: [String: Any]
+            if cancelled {
+                reply = ["ok": false, "error": "cancelled"]
+            } else if let final {
+                let text = (final["result"] as? String) ?? streamed
+                let isError = (final["is_error"] as? Bool) ?? false
+                reply = ["ok": !isError, "text": isError ? "" : text]
+                if isError { reply["error"] = classifyClaudeError(text); reply["detail"] = String(text.suffix(600)) }
+            } else if p.terminationReason == .uncaughtSignal {
+                reply = ["ok": false, "error": "cancelled"]
+            } else {
+                let detail = err.isEmpty ? streamed : err
+                reply = ["ok": false, "error": classifyClaudeError(detail), "detail": String(detail.suffix(600))]
+            }
+            DispatchQueue.main.async { done(reply) }
+        }
+        do { try process.run() } catch {
+            lock.lock(); finished = true; lock.unlock()
+            done(["ok": false, "error": "no-cli", "detail": error.localizedDescription]); return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            stdin.fileHandleForWriting.write(prompt.data(using: .utf8) ?? Data())
+            try? stdin.fileHandleForWriting.close()
+        }
+        // No answer should take this long: stop it rather than leave it hanging.
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in self?.cancel(timedOut: true) }
+    }
+
+    private func handle(line: Data, onText: @escaping (String) -> Void) {
+        guard !line.isEmpty, let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let type = obj["type"] as? String else { return }
+        if type == "stream_event", let event = obj["event"] as? [String: Any], let delta = event["delta"] as? [String: Any],
+           delta["type"] as? String == "text_delta", let text = delta["text"] as? String {
+            lock.lock()
+            streamed += text
+            unsent += text
+            let schedule = !flushing
+            flushing = true
+            lock.unlock()
+            guard schedule else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                guard let self else { return }
+                self.lock.lock(); let piece = self.unsent; self.unsent = ""; self.flushing = false; self.lock.unlock()
+                if !piece.isEmpty { onText(piece) }
+            }
+        } else if type == "result" {
+            lock.lock(); final = obj; lock.unlock()
+        }
+    }
+
+    func cancel(timedOut: Bool = false) {
+        guard process.isRunning else { return }
+        if timedOut {
+            lock.lock(); errText = "timeout"; lock.unlock()
+        } else {
+            lock.lock(); cancelled = true; lock.unlock()
+        }
+        process.interrupt()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { if self.process.isRunning { self.process.terminate() } }
+    }
+}
+
+/// Turns the CLI's error text into the few cases the web app explains to the user.
+func classifyClaudeError(_ text: String) -> String {
+    let t = text.lowercased()
+    if t == "timeout" { return "timeout" }
+    if t.contains("unknown option") || t.contains("unknown argument") { return "old-cli" }
+    if t.contains("authenticate") || t.contains("auth login") || t.contains("not logged in") || t.contains("/login") || t.contains("oauth") || t.contains("sign in") { return "login" }
+    if t.contains("usage limit") || t.contains("rate limit") || t.contains("limit reached") { return "limit" }
+    if t.contains("model") && (t.contains("not found") || t.contains("not available") || t.contains("invalid")) { return "model" }
+    return "failed"
 }
 
 // MARK: - Permissions (what the voice mode needs)
@@ -394,6 +676,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var webView: WKWebView!
     private let speech = SpeechListener()
     private var madeBackup = false
+    private var claudeRuns: [String: ClaudeRun] = [:]
+    private var claudeLogin: ClaudeLogin?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
@@ -434,7 +718,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ notification: Notification) { speech.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        speech.stop()
+        claudeRuns.values.forEach { $0.cancel() }
+        claudeLogin?.cancel()
+    }
     func applicationDidBecomeActive(_ notification: Notification) { send(["type": "app-active"]) }
 
     // MARK: Web → native
@@ -508,6 +796,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             guard let path = body["path"] as? String, isOwnText(path) else { replyHandler(nil, "not a text of the app"); return }
             do { try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil); replyHandler(true, nil) }
             catch { replyHandler(nil, error.localizedDescription) }
+
+        case "script.saveAdapted":
+            guard let html = body["html"] as? String, !html.isEmpty, html.utf8.count < 5_000_000 else { replyHandler(nil, "missing html"); return }
+            do { replyHandler(try saveAdapted(source: body["source"] as? String ?? "", html: html), nil) }
+            catch { replyHandler(nil, error.localizedDescription) }
+
+        case "claude.status":
+            DispatchQueue.global(qos: .userInitiated).async {
+                let status = claudeStatus()
+                DispatchQueue.main.async { replyHandler(status, nil) }
+            }
+
+        case "claude.login":
+            // Signing in happens in Claude Code itself: the browser is all the user sees.
+            claudeLogin?.cancel()
+            let attempt = ClaudeLogin()
+            claudeLogin = attempt
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = Shell.path   // the first use may take a moment: keep it off the main thread
+                DispatchQueue.main.async {
+                    attempt.start { [weak self] reply in
+                        if self?.claudeLogin === attempt { self?.claudeLogin = nil }
+                        replyHandler(reply, nil)
+                    }
+                }
+            }
+
+        case "claude.login.cancel":
+            claudeLogin?.cancel()
+            replyHandler(true, nil)
+
+        case "claude.run":
+            guard let run = body["run"] as? String, let prompt = body["prompt"] as? String else { replyHandler(nil, "missing prompt"); return }
+            let system = body["system"] as? String ?? ""
+            let model = body["model"] as? String ?? "claude-sonnet-5-5"
+            let timeout = min(900, max(60, body["timeout"] as? Double ?? 300))
+            let job = ClaudeRun()
+            claudeRuns[run] = job
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = Shell.path
+                DispatchQueue.main.async {
+                    job.start(prompt: prompt, system: system, model: model, timeout: timeout,
+                              onText: { [weak self] text in self?.send(["type": "claude-text", "run": run, "text": text]) },
+                              done: { [weak self] reply in self?.claudeRuns[run] = nil; replyHandler(reply, nil) })
+                }
+            }
+
+        case "claude.cancel":
+            if let run = body["run"] as? String { claudeRuns[run]?.cancel() }
+            replyHandler(true, nil)
 
         case "skills.list":
             replyHandler(listSkills(), nil)

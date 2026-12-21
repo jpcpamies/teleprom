@@ -19,7 +19,7 @@
     'formato-skill-18-dic.html',
   ];
 
-  // Texts added with «+»: path → {file, content}.
+  // Texts added with «+» and adapted copies: path → {file, content}.
   const texts = () => JSON.parse(localStorage.getItem(TEXTS_KEY) || '{}');
   const keep = (dir, name, ext, content) => {
     const all = texts();
@@ -30,8 +30,33 @@
     localStorage.setItem(TEXTS_KEY, JSON.stringify(all));
     return file;
   };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** What a stand-in Claude answers: the same words, marked by punctuation alone. */
+  function fakeMarks(prompt) {
+    const text = (/<guion>\n([\s\S]*?)\n<\/guion>/.exec(prompt) || [])[1] || '';
+    const out = ['## CERCANÍA 2 | calma, de tú a tú'];
+    text.split(/\n\s*\n/).forEach((para, p) => {
+      const lines = para.split('\n').filter((l) => l.trim() && !/^# /.test(l)).join(' ').match(/[^,.;:!?…]+[,.;:!?…]*\s*/g) || [];
+      if (!lines.length) return;
+      if (p === 2) out.push('', '## CONVICCIÓN 3 | firme, mirando a cámara');
+      else if (p) out.push('');
+      lines.forEach((l) => {
+        const line = l.trim();
+        const end = line.slice(-1);
+        const words = line.split(' ');
+        const i = words.reduce((best, w, k) => (w.length > words[best].length ? k : best), 0);
+        words[i] = words[i].replace(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u, '$1*$2*$3');
+        out.push((end === '.' || end === '!' ? '▼ //' : end === ':' ? '► //' : end === '?' ? '▲ //' : '▲ /') + ' ' + words.join(' '));
+      });
+    });
+    return out.join('\n');
+  }
+
   TP.mock = {
     speechOn: false,
+    /** Claude Code as the app finds it. `answer` replaces what the stand-in Claude writes. */
+    claude: { installed: true, loggedIn: true, plan: 'max', answer: null, error: null, delay: 1200 },
     /** macOS permissions as the guide sees them: 'undetermined' | 'granted' | 'denied' | 'restricted'. */
     perms: { mic: 'undetermined', speech: 'undetermined' },
     /** Pretend the microphone heard this text (voice mode tests). */
@@ -61,7 +86,7 @@
         }
         case 'script.read': {
           const own = texts()[args.path];
-          if (own) return { kind: 'text', content: own.content };
+          if (own) return { kind: own.file.ext === 'html' ? 'html' : 'text', content: own.content };
           const url = args.path.startsWith('builtin:') ? 'builtin/' + args.path.slice(8) : '../../samples/' + args.path.split('/').pop();
           const res = await fetch(url);
           if (!res.ok) throw new Error('No se encuentra ' + url);
@@ -76,12 +101,38 @@
         }
         case 'text.save':
           return keep(TEXTS, args.title || 'Texto', 'txt', args.text);
+        case 'script.saveAdapted': {
+          const name = (args.source.split('/').pop() || 'Guion').replace(/\.[^.]+$/, '') + ' - TeleProm';
+          // The demo folder is not a real one: adapted copies go with the app's texts.
+          return keep(TEXTS, name, 'html', args.html);
+        }
         case 'text.trash': {
           const all = texts();
           delete all[args.path];
           localStorage.setItem(TEXTS_KEY, JSON.stringify(all));
           return true;
         }
+        case 'claude.status':
+          return { installed: this.claude.installed, loggedIn: this.claude.loggedIn, plan: this.claude.plan };
+        case 'claude.login':
+          await wait(this.claude.delay);
+          this.claude.loggedIn = true;
+          return { ok: true };
+        case 'claude.run': {
+          this.claude.stop = false;
+          if (this.claude.error) return { ok: false, error: this.claude.error, detail: '' };
+          const text = this.claude.answer || fakeMarks(args.prompt);
+          const lines = text.split('\n');
+          for (let i = 0; i < lines.length; i++) {
+            if (this.claude.stop) return { ok: false, error: 'cancelled' };
+            TP.native.emit({ type: 'claude-text', run: args.run, text: lines[i] + '\n' });
+            await wait(this.claude.delay / lines.length);
+          }
+          return { ok: true, text };
+        }
+        case 'claude.cancel':
+          this.claude.stop = true;
+          return true;
         case 'skills.save':
           return '/demo/Descargas/' + args.id;
         case 'speech.start':

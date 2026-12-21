@@ -1,5 +1,5 @@
 // TeleProm web app · settings window (the three dots): defaults of the prompter,
-// voice and metronome, folders, skills to write scripts, and about.
+// voice and metronome, folders, Claude, skills to write scripts, and about.
 (function () {
   const TP = window.TP;
   const { h, icon } = TP;
@@ -9,11 +9,14 @@
   let back = null;
   let skills = null;
   let info = null;
+  let claude = null; // {installed, loggedIn, plan} once checked
+  let checking = false;
 
   const TABS = [
     { id: 'prompter', label: 'Teleprompter', icon: 'karaoke' },
     { id: 'voice', label: 'Voz y metrónomo', icon: 'mic' },
     { id: 'folders', label: 'Carpetas', icon: 'folder' },
+    { id: 'claude', label: 'Claude', icon: 'spark' },
     { id: 'skills', label: 'Skills', icon: 'download' },
     { id: 'about', label: 'Acerca de', icon: 'circle' },
   ];
@@ -195,6 +198,45 @@
     ];
   }
 
+  function checkClaude() {
+    if (checking) return;
+    checking = true;
+    claude = null;
+    TP.ai.status().then((s) => {
+      checking = false;
+      claude = s;
+      if (tab === 'claude') draw();
+    });
+  }
+
+  function claudeTab() {
+    if (!claude) checkClaude();
+    const pill = (cls, text) => h('span.ob-pill' + (cls ? '.' + cls : ''), h('i'), text);
+    let state, action;
+    if (!claude) {
+      state = pill('', 'Comprobando…');
+    } else if (!claude.installed) {
+      state = pill('denied', 'Claude Code no está instalado');
+      action = h('button.btn.primary.small', { onclick: () => TP.native.call('url.open', { url: 'https://claude.com/claude-code' }) }, 'Cómo instalarlo');
+    } else if (claude.loggedIn === false) {
+      state = pill('denied', 'Sin sesión');
+      action = h('button.btn.primary.small', { onclick: async () => { await TP.ai.login(); checkClaude(); draw(); } }, 'Iniciar sesión');
+    } else {
+      const plan = claude.plan ? ' · plan ' + claude.plan.charAt(0).toUpperCase() + claude.plan.slice(1) : '';
+      state = pill('granted', 'Conectado' + plan);
+    }
+    return [
+      h('h2', 'Claude'),
+      h(
+        'p.set-intro',
+        'Claude adapta un guion sin marcas de un toque: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan, sin cambiar ni una palabra. La versión adaptada se guarda como un archivo nuevo junto al original, que no se toca.'
+      ),
+      row('Conexión', 'TeleProm usa el Claude Code de este Mac, con tu cuenta de Claude.', h('div.perm-box', state, action || (claude ? h('button.btn.outline.small', { onclick: () => { checkClaude(); draw(); } }, 'Comprobar') : null))),
+      h('p.set-note', 'Cómo se usa: abre un guion sin marcas y pulsa «Adaptar», o en la biblioteca usa el botón derecho › Adaptar con Claude. Para adaptar un texto suelto, añádelo antes con el botón «+».'),
+      h('p.set-note', 'TeleProm no pide ni guarda tu contraseña: la sesión la guarda Claude Code y el consumo cuenta en tu plan de Claude. A Claude solo se le envía el texto del guion que adaptas.'),
+    ];
+  }
+
   function skillsTab() {
     if (!skills) {
       TP.native.call('skills.list').then((list) => {
@@ -287,7 +329,7 @@
 
   function draw() {
     if (!back) return;
-    const body = { prompter: prompterTab, voice: voiceTab, folders: foldersTab, skills: skillsTab, about: aboutTab }[tab]();
+    const body = { prompter: prompterTab, voice: voiceTab, folders: foldersTab, claude: claudeTab, skills: skillsTab, about: aboutTab }[tab]();
     const pane = back.querySelector('.set-pane');
     const scroll = pane ? pane.scrollTop : 0;
     back.replaceChildren(
@@ -328,8 +370,13 @@
   St.close = function () {
     if (back) back.remove();
     back = null;
+    claude = null; // checked again the next time the tab is shown
     if (!TP.prompter.open) TP.library.render();
   };
+
+  TP.native.on('app-active', () => {
+    if (back && tab === 'claude' && claude) checkClaude();
+  });
 
   document.addEventListener(
     'keydown',

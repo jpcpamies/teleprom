@@ -138,6 +138,7 @@
     refresh: '<path d="M15.8 10a5.8 5.8 0 1 1-1.8-4.2"/><path d="M16.4 3.4v3.4H13"/>',
     text: '<path d="M4 5h12M10 5v11M7.5 16h5"/>',
     palette: '<path d="M10 2.8a7.2 7.2 0 1 0 0 14.4c1 0 1.5-.6 1.5-1.3 0-.9-.8-1.1-.8-2 0-.8.6-1.3 1.4-1.3h1.7a3.4 3.4 0 0 0 3.4-3.4c0-3.5-3.2-6.4-7.2-6.4z"/><circle cx="6.6" cy="9.4" r=".9" fill="currentColor" stroke="none"/><circle cx="9.2" cy="6.3" r=".9" fill="currentColor" stroke="none"/><circle cx="13" cy="7.2" r=".9" fill="currentColor" stroke="none"/>',
+    spark: '<path d="M9 3.6c.5 3.5 1.7 5.2 5.4 6-3.7.8-4.9 2.5-5.4 6-.5-3.5-1.7-5.2-5.4-6 3.7-.8 4.9-2.5 5.4-6z"/><path d="M15.4 2.6v3M13.9 4.1h3"/>',
     highlight: '<path d="M4 15.5h12"/><path d="m6.2 12 5.6-7.6 3 2.2-5.6 7.6-3.6.6z"/>',
   };
   TP.icon = (name, size = 18) => {
@@ -213,7 +214,7 @@
     version: 1,
     folders: [], // [{path, name}]
     categories: [], // [{id, name, collapsed}] in display order
-    scripts: {}, // path → {category, tags[], done, words, seconds}
+    scripts: {}, // path → {category, tags[], done, words, seconds, marked}
     settings: { ...TP.DEFAULT_SETTINGS },
     ui: { uncategorizedCollapsed: false, doneCollapsed: true, example: true },
   });
@@ -291,7 +292,8 @@
     });
   };
 
-  TP.confirm = function ({ title, text, ok = 'Eliminar' }) {
+  /** Yes/no dialog. `cancel: false` leaves a single button (a notice). */
+  TP.confirm = function ({ title, text, ok = 'Eliminar', cancel = 'Cancelar' }) {
     return new Promise((resolve) => {
       const close = (r) => {
         back.remove();
@@ -304,7 +306,7 @@
           'div.dialog',
           TP.h('h3', title),
           text && TP.h('p.dialog-text', text),
-          TP.h('div.dialog-actions', TP.h('button.btn.ghost', { onclick: () => close(false) }, 'Cancelar'), TP.h('button.btn.primary', { onclick: () => close(true) }, ok))
+          TP.h('div.dialog-actions', cancel ? TP.h('button.btn.ghost', { onclick: () => close(false) }, cancel) : null, TP.h('button.btn.primary', { onclick: () => close(true) }, ok))
         )
       );
       document.getElementById('overlays').append(back);
