@@ -3,6 +3,35 @@
 (function () {
   const TP = (window.TP = {});
 
+  // ---------- older WebKit (macOS 10.15 to 11.2) ----------
+  // The app runs on the WebKit that ships with the system, so on those versions it is
+  // the engine of Safari 13 and 14.0. Two things the interface relies on came later.
+
+  // Element.replaceChildren (Safari 14).
+  if (!Element.prototype.replaceChildren) {
+    Element.prototype.replaceChildren = function (...nodes) {
+      while (this.lastChild) this.removeChild(this.lastChild);
+      this.append(...nodes);
+    };
+  }
+
+  // `gap` between flex items (Safari 14.1). Without it the stylesheet spaces the items
+  // with margins instead (the `.nfg` rules at the end of app.css) and `h` wraps loose
+  // text in a span, because a margin cannot be hung on a bare text node.
+  // `window.__TP_NO_FLEXGAP` forces that path, to check it on a current system.
+  TP.noFlexGap = (function () {
+    if (window.__TP_NO_FLEXGAP) return true;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+    probe.appendChild(document.createElement('div'));
+    probe.appendChild(document.createElement('div'));
+    document.body.appendChild(probe);
+    const supported = probe.scrollHeight === 1;
+    document.body.removeChild(probe);
+    return !supported;
+  })();
+  if (TP.noFlexGap) document.documentElement.classList.add('nfg');
+
   // ---------- helpers ----------
 
   /** Tiny element builder: h('div.row', {onclick}, child, …). */
@@ -29,6 +58,14 @@
       else el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
     };
     kids.forEach(add);
+    if (TP.noFlexGap && el.childNodes.length > 1) {
+      for (const node of Array.from(el.childNodes)) {
+        if (node.nodeType !== 3 || !node.nodeValue.trim()) continue;
+        const span = document.createElement('span');
+        el.replaceChild(span, node);
+        span.appendChild(node);
+      }
+    }
     return el;
   };
 
@@ -42,6 +79,9 @@
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9ñç]/g, '');
+
+  /** Copy text through the shell: the page clipboard API needs Safari 13.1 and a user gesture. */
+  TP.copy = (text) => (TP.native.available ? TP.native.call('clipboard.copy', { text }) : navigator.clipboard.writeText(text));
 
   TP.fmtTime = (sec) => {
     sec = Math.max(0, Math.round(sec));
@@ -106,11 +146,18 @@
 
   const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native;
   const listeners = {};
+  const pending = {};
+  let lastCall = 0;
   TP.native = {
     available: !!handler,
     call(cmd, args = {}) {
-      if (handler) return handler.postMessage({ cmd, ...args });
-      return TP.mock.call(cmd, args);
+      if (!handler) return TP.mock.call(cmd, args);
+      // Each call carries an id and the shell answers with TPNative.reply({id, value | error}).
+      return new Promise((resolve, reject) => {
+        const id = ++lastCall;
+        pending[id] = { resolve, reject };
+        handler.postMessage({ cmd, id, ...args });
+      });
     },
     on(type, fn) {
       (listeners[type] = listeners[type] || []).push(fn);
@@ -125,7 +172,16 @@
       });
     },
   };
-  window.TPNative = { emit: (m) => TP.native.emit(m) };
+  window.TPNative = {
+    emit: (m) => TP.native.emit(m),
+    reply(answer) {
+      const call = pending[answer.id];
+      if (!call) return;
+      delete pending[answer.id];
+      if (answer.error !== undefined) call.reject(new Error(answer.error));
+      else call.resolve(answer.value);
+    },
+  };
 
   // ---------- state (the library file) ----------
 

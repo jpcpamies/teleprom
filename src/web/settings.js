@@ -220,7 +220,7 @@
               {
                 onclick: async () => {
                   try {
-                    await navigator.clipboard.writeText(s.content);
+                    await TP.copy(s.content);
                     TP.toast('Instrucciones copiadas. Pégalas en tu asistente.');
                   } catch (e) {
                     TP.toast('No se ha podido copiar.');

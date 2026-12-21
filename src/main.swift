@@ -314,7 +314,7 @@ final class SpeechListener {
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private let speech = SpeechListener()
@@ -324,7 +324,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         buildMenu()
 
         let config = WKWebViewConfiguration()
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "native")
+        // The plain message handler exists since macOS 10.10; replies travel back as a
+        // script call (see `reply`), so nothing here needs the macOS 11 reply-handler API.
+        config.userContentController.add(self, name: "native")
+        if let pre = argument("--pre") {   // development: script run before the page's own
+            config.userContentController.addUserScript(WKUserScript(source: pre, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         config.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -359,10 +364,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // MARK: Web → native
 
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
-        guard let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else {
-            replyHandler(nil, "bad message"); return
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
+        // Every call carries an id; the answer goes back to the page under the same id.
+        let id = body["id"] as? Int ?? -1
+        let replyHandler: (Any?, String?) -> Void = { [weak self] value, error in
+            self?.reply(id: id, value: value, error: error)
         }
         switch cmd {
         case "state.load":
@@ -461,6 +468,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let info = Bundle.main.infoDictionary ?? [:]
             replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path], nil)
 
+        case "clipboard.copy":
+            let board = NSPasteboard.general
+            board.clearContents()
+            replyHandler(board.setString(body["text"] as? String ?? "", forType: .string), nil)
+
         case "url.open":
             if let s = body["url"] as? String, let url = URL(string: s), ["https", "http", "x-apple.systempreferences"].contains(url.scheme ?? "") {
                 NSWorkspace.shared.open(url)
@@ -474,9 +486,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // MARK: Native → web
 
+    /// JSON that is safe to paste into a script: U+2028 and U+2029 end a line in older JavaScript.
+    private func scriptJSON(_ object: Any) -> String? {
+        guard let data = try? JSONSerialization.data(withJSONObject: object), let json = String(data: data, encoding: .utf8) else { return nil }
+        return json.replacingOccurrences(of: "\u{2028}", with: "\\u2028").replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+    }
+
     private func send(_ message: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: message), let json = String(data: data, encoding: .utf8) else { return }
+        guard let json = scriptJSON(message) else { return }
         webView?.evaluateJavaScript("window.TPNative && window.TPNative.emit(\(json))", completionHandler: nil)
+    }
+
+    private func reply(id: Int, value: Any?, error: String?) {
+        var answer: [String: Any] = ["id": id]
+        if let error { answer["error"] = error } else { answer["value"] = value ?? NSNull() }
+        // A value JSON cannot carry must still settle the call, or the page would wait for ever.
+        let json = (JSONSerialization.isValidJSONObject(answer) ? scriptJSON(answer) : nil)
+            ?? "{\"id\":\(id),\"error\":\"unreadable answer\"}"
+        webView?.evaluateJavaScript("window.TPNative && window.TPNative.reply(\(json))", completionHandler: nil)
     }
 
     // Links never navigate the app away from its own page.

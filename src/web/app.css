@@ -156,7 +156,7 @@ body.dragging .card { cursor: grabbing; }
 
 /* ---------- settings ---------- */
 
-.settings { width: min(820px, calc(100vw - 60px)); height: min(620px, calc(100vh - 60px)); display: flex; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: var(--shadow); animation: pop 0.16s ease-out; }
+.settings { width: 820px; max-width: calc(100vw - 60px); height: 620px; max-height: calc(100vh - 60px); display: flex; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: var(--shadow); animation: pop 0.16s ease-out; }
 .set-nav { width: 212px; flex: none; background: var(--side); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid #f0f0f0; }
 .set-close { margin: 0 0 10px 4px; }
 .set-tab { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 10px; text-align: left; }
@@ -324,3 +324,54 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .d-themes { display: flex; gap: 7px; }
 .d-themes button { width: 28px; height: 28px; border-radius: 50%; font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
 .d-themes button.on { box-shadow: 0 0 0 2px #1e1d24, 0 0 0 4px #a996ff; }
+
+/* ===== Older WebKit: no `gap` between flex items (macOS 10.15 to 11.2) =====
+   core.js adds `nfg` to <html> there. Every flex `gap` above is repeated here as
+   margins, so the layout is the same to the pixel. Keep the two in step. */
+.nfg .btn, .nfg .brand, .nfg .side-item, .nfg .top, .nfg .search, .nfg .chip, .nfg .sec-tools, .nfg .card, .nfg .empty-actions, .nfg .dialog-actions, .nfg .menu-item, .nfg .set-tab, .nfg .set-row, .nfg .set-foot, .nfg .seg, .nfg .seg button, .nfg .set-slider, .nfg .theme-cards, .nfg .theme-sample, .nfg .folder-row, .nfg .skill-head, .nfg .skill-actions, .nfg .about, .nfg .key-row, .nfg .path-row, .nfg .p-meter, .nfg .p-top, .nfg .p-btn, .nfg .d-transport, .nfg .d-row, .nfg .d-seg, .nfg .d-seg button, .nfg .d-toggle, .nfg .d-stepper, .nfg .d-themes, .nfg .set-nav, .nfg .theme-card, .nfg .d-group, .nfg .sec-head, .nfg .chips, .nfg .card-tags, .nfg .dock { gap: 0; }
+.nfg .btn > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .brand > :not(.hidden) ~ * { margin-left: 9px; }
+.nfg .side-item > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .top > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .search > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .chip > :not(.hidden) ~ * { margin-left: 7px; }
+.nfg .sec-tools > :not(.hidden) ~ * { margin-left: 2px; }
+.nfg .card > :not(.hidden) ~ * { margin-left: 14px; }
+.nfg .empty-actions > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .dialog-actions > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .menu-item > :not(.hidden) ~ * { margin-left: 9px; }
+.nfg .set-tab > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .set-row > :not(.hidden) ~ * { margin-left: 20px; }
+.nfg .set-foot > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .seg > :not(.hidden) ~ * { margin-left: 2px; }
+.nfg .seg button > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .set-slider > :not(.hidden) ~ * { margin-left: 12px; }
+.nfg .theme-cards > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .theme-sample > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .folder-row > :not(.hidden) ~ * { margin-left: 12px; }
+.nfg .skill-head > :not(.hidden) ~ * { margin-left: 12px; }
+.nfg .skill-actions > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .about > :not(.hidden) ~ * { margin-left: 14px; }
+.nfg .key-row > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .path-row > :not(.hidden) ~ * { margin-left: 10px; }
+.nfg .p-meter > :not(.hidden) ~ * { margin-left: 7px; }
+.nfg .p-top > :not(.hidden) ~ * { margin-left: 12px; }
+.nfg .p-btn > :not(.hidden) ~ * { margin-left: 4px; }
+.nfg .d-transport > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .d-row > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .d-seg > :not(.hidden) ~ * { margin-left: 2px; }
+.nfg .d-seg button > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .d-toggle > :not(.hidden) ~ * { margin-left: 7px; }
+.nfg .d-stepper > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .d-themes > :not(.hidden) ~ * { margin-left: 7px; }
+.nfg .sec-head > :not(.hidden) ~ :not(.sec-tools) { margin-left: 8px; }
+.nfg .set-nav > :not(.hidden) ~ * { margin-top: 2px; }
+.nfg .theme-card > :not(.hidden) ~ * { margin-top: 6px; }
+.nfg .d-group > :not(.hidden) ~ * { margin-top: 6px; }
+/* Wrapping rows: each item carries the gap and the container gives it back. */
+.nfg .chips { padding: 4px 32px 6px 40px; }
+.nfg .chips > * { margin: 0 8px 8px 0; }
+.nfg .card-tags { margin: 5px -5px -5px 0; }
+.nfg .card-tags > * { margin: 0 5px 5px 0; }
+.nfg .dock { padding: 7px 9px 8px; }
+.nfg .dock > * { margin: 5px 9px; }
