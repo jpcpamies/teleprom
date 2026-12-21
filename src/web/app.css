@@ -217,7 +217,7 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 /* ---------- prompter: colour modes ---------- */
 
 [data-theme='contraste'] { --p-veil: rgba(0, 0, 0, 0.62); --p-bg: #000000; --p-text: #ffffff; --p-emph: #8eb8ff; --p-up: #66bb6a; --p-down: #ffa040; --p-hold: #bdbdbd; --p-peak: #ff5252; --p-pause: #8c8c8c; --p-read: #c4a7ff; --p-band: rgba(255, 255, 255, 0.075); --p-edge: rgba(255, 255, 255, 0.16); }
-[data-theme='pastel'] { --p-veil: rgba(33, 30, 51, 0.62); --p-bg: #211e33; --p-text: #eeeaf9; --p-emph: #a9c6ff; --p-up: #9fddaa; --p-down: #f7c08f; --p-hold: #bab5ce; --p-peak: #ff9daa; --p-pause: #827d9c; --p-read: #b99dff; --p-band: rgba(200, 185, 255, 0.09); --p-edge: rgba(200, 185, 255, 0.2); }
+[data-theme='pastel'] { --p-veil: rgba(216, 209, 245, 0.62); --p-bg: #d8d1f5; --p-text: #1f1b36; --p-emph: #2f4fc4; --p-up: #1e7f45; --p-down: #b85a08; --p-hold: #6d6889; --p-peak: #c42b55; --p-pause: #8f89b3; --p-read: #6a45e0; --p-band: rgba(90, 70, 200, 0.1); --p-edge: rgba(90, 70, 200, 0.24); }
 [data-theme='papel'] { --p-veil: rgba(251, 248, 242, 0.62); --p-bg: #fbf8f2; --p-text: #17161a; --p-emph: #1b3fa0; --p-up: #2e7d32; --p-down: #c0560a; --p-hold: #777777; --p-peak: #c62828; --p-pause: #a29c90; --p-read: #8a5cf6; --p-band: rgba(60, 40, 0, 0.055); --p-edge: rgba(60, 40, 0, 0.14); }
 
 #prompter { background: var(--p-bg); color: var(--p-text); overflow: hidden; transition: background 0.25s; }
@@ -229,7 +229,7 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .script-end { margin: 2.2em 0 0; text-align: center; font-size: 0.45em; color: var(--p-pause); letter-spacing: 0.2em; }
 
 .sec { --emo: var(--emo-dark, transparent); margin: 0 0 1.15em; padding-left: 0.5em; border-left: 0.15em solid transparent; }
-[data-theme='papel'] .sec { --emo: var(--emo-paper, transparent); }
+[data-theme='papel'] .sec, [data-theme='pastel'] .sec { --emo: var(--emo-paper, transparent); }
 .sec.has-emo { border-left-color: var(--emo); }
 .emo { font-size: 0.46em; font-weight: 700; color: var(--emo); letter-spacing: 0.035em; margin-bottom: 0.7em; padding-top: 0.2em; }
 .emo .dots { letter-spacing: 0.08em; }

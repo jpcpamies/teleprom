@@ -13,7 +13,7 @@
   const LINE_POS = { top: 0.22, middle: 0.45, bottom: 0.7 };
   const THEMES = [
     { id: 'contraste', label: 'Alto contraste', bg: '#000000', fg: '#FFFFFF' },
-    { id: 'pastel', label: 'Pastel', bg: '#211E33', fg: '#C9B8FF' },
+    { id: 'pastel', label: 'Pastel', bg: '#D8D1F5', fg: '#3A2F8F' },
     { id: 'papel', label: 'Papel', bg: '#FBF8F2', fg: '#17161A' },
   ];
   TP.THEMES = THEMES;
