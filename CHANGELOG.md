@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.4 — 2026-12-21
 
 - Botón «+» en la biblioteca: además de añadir carpetas, permite pegar o escribir un texto cualquiera (también con Archivo › Nuevo texto, ⌘N). Se guarda en «Mis textos», dentro de la app, y se puede mover a la papelera desde su menú.
 - «Adaptar» con Claude: en un guion sin marcas (texto, Markdown, Word, RTF, PDF o un texto pegado), un botón en el teleprompter y la opción «Adaptar con Claude» del botón derecho le ponen la musicalidad de un toque, con el skill `guion-teleprom`: emoción por secciones, flechas de voz, pausas y palabras apoyadas.
