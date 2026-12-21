@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>es</string>
+	<key>CFBundleDisplayName</key>
+	<string>TeleProm</string>
+	<key>CFBundleExecutable</key>
+	<string>TeleProm</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.jordipamies.teleprom</string>
+	<key>CFBundleName</key>
+	<string>TeleProm</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>TeleProm escucha tu voz para que el guion avance al ritmo al que lo lees.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>TeleProm reconoce las palabras que pronuncias para saber por dónde vas en el guion.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>TeleProm lee los guiones de las carpetas que añades a tu biblioteca.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>TeleProm lee los guiones de las carpetas que añades a tu biblioteca.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>TeleProm lee los guiones de las carpetas que añades a tu biblioteca.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>TeleProm lee los guiones de las carpetas que añades a tu biblioteca.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>TeleProm lee los guiones de las carpetas que añades a tu biblioteca.</string>
+</dict>
+</plist>
