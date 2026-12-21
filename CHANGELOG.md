@@ -7,6 +7,7 @@
 - Aviso con acceso directo a Ajustes cuando macOS no deja leer una carpeta de guiones.
 - Compatible desde macOS 10.15 Catalina.
 - La barra lateral muestra solo el nombre, sin el logo.
+- La imagen de disco explica el aviso de macOS de la primera apertura: tres pasos dibujados en la ventana y un archivo «Primeros pasos» con un botón que abre Ajustes del Sistema.
 
 ## 0.1.1 — 2026-12-21
 

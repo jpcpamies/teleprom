@@ -101,6 +101,8 @@ La primera vez que abres TeleProm, una guía de cuatro pasos te lleva por esos p
 
 ### Primera apertura: aviso de macOS
 
+La propia imagen de disco lo explica: la ventana de instalación muestra los tres pasos y el archivo **Primeros pasos** incluye un botón que abre Ajustes del Sistema en el sitio correcto.
+
 TeleProm todavía no está firmada con un certificado de desarrollador de Apple, así que macOS la bloquea la primera vez. Para abrirla:
 
 1. Intenta abrir TeleProm y cierra el aviso con **Aceptar**. No pulses «Trasladar a la papelera»: eso borra la app recién instalada.
