@@ -97,9 +97,10 @@
         )
       ),
       row('Línea de lectura', 'A qué altura de la pantalla pasa el texto que toca leer.', seg('linePos', [{ id: 'top', label: 'Arriba', icon: 'lineTop' }, { id: 'middle', label: 'En medio', icon: 'lineMid' }, { id: 'bottom', label: 'Abajo', icon: 'lineBot' }])),
-      row('Tamaño del texto', 'Los saltos de línea del guion no cambian: solo se ve más grande o más pequeño.', slider('zoom', { min: 50, max: 250, step: 5, fmt: (v) => v + ' %' })),
+      row('Alineación', 'Dónde queda el texto cuando no ocupa todo el ancho.', seg('align', [{ id: 'left', label: 'Izquierda', icon: 'alignLeft' }, { id: 'center', label: 'Centro', icon: 'alignCenter' }, { id: 'right', label: 'Derecha', icon: 'alignRight' }])),
+      row('Tamaño del texto', 'Al 100 % la línea más larga ocupa todo el ancho. Los saltos de línea del guion no cambian.', slider('zoom', { min: 20, max: 100, step: 5, fmt: (v) => v + ' %' })),
       row('Flechas, pausas y emociones', 'Muestra las marcas de musicalidad del guion.', toggle('marks')),
-      row('Melodía', 'Las palabras suben y bajan dentro de la línea, como la voz.', toggle('melody')),
+      row('Melodía', 'Las palabras suben y bajan dentro de la línea, como la voz. Apagado: líneas rectas, con sus flechas y pausas.', toggle('melody')),
       row('Espejo', 'Voltea el texto para leerlo reflejado en el cristal del teleprompter.', toggle('mirror')),
       h('div.set-foot', h('button.btn.outline.small', { onclick: () => {
         TP.state.settings = { ...TP.DEFAULT_SETTINGS, locale: s.locale };

@@ -125,6 +125,11 @@
     lineTop: '<rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M5.5 6.6h9" stroke-width="2.2"/>',
     lineMid: '<rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M5.5 10h9" stroke-width="2.2"/>',
     lineBot: '<rect x="3" y="3" width="14" height="14" rx="2.5"/><path d="M5.5 13.4h9" stroke-width="2.2"/>',
+    melody: '<path d="M2.5 12.5c2.2 0 2.8-6 5-6s3 7 5.2 7 2.6-4.5 4.8-4.5"/>',
+    marks: '<path d="M10 4.5l4.6 8.2H5.4z"/><path d="M15.5 15.5l1.4-4"/>',
+    alignLeft: '<path d="M3.5 3v14" stroke-width="1.6"/><rect x="6.5" y="6" width="8" height="8" rx="1.8"/>',
+    alignCenter: '<path d="M10 2.5v15" stroke-width="1.6"/><rect x="5" y="6" width="10" height="8" rx="1.8"/>',
+    alignRight: '<path d="M16.5 3v14" stroke-width="1.6"/><rect x="5.5" y="6" width="8" height="8" rx="1.8"/>',
     close: '<path d="m5 5 10 10M15 5 5 15"/>',
     trash: '<path d="M4 6h12M8 6V4.2h4V6M5.6 6l.7 9.6c0 .6.5 1 1 1h5.4c.6 0 1-.4 1-1L14.4 6"/>',
     edit: '<path d="m4 16 .8-3.4 8.6-8.6a1.5 1.5 0 0 1 2.2 0l.4.4a1.5 1.5 0 0 1 0 2.2l-8.6 8.6z"/>',
@@ -189,7 +194,8 @@
     mode: 'voice', // what moves the text: 'voice' | 'karaoke' | 'fixed'
     highlight: true, // mark the words as they are read
     linePos: 'middle', // reading line: 'top' | 'middle' | 'bottom'
-    zoom: 100, // text size, %
+    zoom: 60, // text size: % of the largest text the window takes (20–100)
+    align: 'center', // where the text block sits when it is narrower than the window: 'left' | 'center' | 'right'
     theme: 'contraste', // 'contraste' | 'pastel' | 'papel'
     ppm: 140, // karaoke pace, words per minute
     lpm: 14, // fixed speed, lines per minute
@@ -228,6 +234,8 @@
         Object.assign(base, saved);
         base.settings = { ...TP.DEFAULT_SETTINGS, ...(saved.settings || {}) };
         base.ui = { ...emptyState().ui, ...(saved.ui || {}) };
+        // Sizes saved before 0.1.3 went up to 250 %.
+        base.settings.zoom = Math.min(100, Math.max(20, Number(base.settings.zoom) || TP.DEFAULT_SETTINGS.zoom));
       } catch (e) {
         console.error('library file unreadable, starting empty', e);
       }

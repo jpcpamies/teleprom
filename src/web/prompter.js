@@ -11,6 +11,7 @@
   const { h, icon, clamp } = TP;
 
   const LINE_POS = { top: 0.22, middle: 0.45, bottom: 0.7 };
+  const ALIGN = { left: 0, center: 0.5, right: 1 };
   const THEMES = [
     { id: 'contraste', label: 'Alto contraste', bg: '#000000', fg: '#FFFFFF' },
     { id: 'pastel', label: 'Pastel', bg: '#D8D1F5', fg: '#3A2F8F' },
@@ -193,21 +194,25 @@
 
   function layout() {
     if (!P.open) return;
-    const base = clamp(stage.clientWidth / 27, 20, 64);
-    let size = (base * S.zoom) / 100;
-    content.style.fontSize = size.toFixed(2) + 'px';
-    // A marked script is a score: its lines never re-break. Zoom stops growing
-    // at the size where the longest line still fits the window.
+    // Size is a share of the largest text the window takes. A marked script is a score:
+    // its lines never re-break, so 100 % is the size at which its longest line spans the
+    // window, and every smaller value leaves room to place the block left, centre or right.
+    const W = stage.clientWidth;
     content.classList.toggle('nowrap', !!model.marked);
+    const cs = getComputedStyle(content);
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    let max = clamp(W / 13.5, 40, 128);
     if (model.marked) {
-      for (let pass = 0; pass < 2; pass++) {
-        let over = 1;
-        for (const line of lines) over = Math.max(over, line.el.scrollWidth / (line.el.clientWidth || 1));
-        if (over <= 1.001) break;
-        size = (size / over) * 0.995;
-        content.style.fontSize = size.toFixed(2) + 'px';
-      }
+      const REF = 40;
+      content.style.fontSize = REF + 'px';
+      const natural = content.offsetWidth - pad;
+      if (natural > 0) max = Math.min(clamp(W / 11, 44, 160), ((REF * (W - pad)) / natural) * 0.995);
     }
+    const size = (max * S.zoom) / 100;
+    content.style.fontSize = size.toFixed(2) + 'px';
+    // Running text wraps: keep its column readable (about 26 em) and never wider than the window.
+    content.style.maxWidth = model.marked ? '' : Math.min(W, 26 * size + pad).toFixed(1) + 'px';
+    content.style.left = (Math.max(0, W - content.offsetWidth) * (ALIGN[S.align] === undefined ? 0.5 : ALIGN[S.align])).toFixed(1) + 'px';
     const cr = content.getBoundingClientRect();
     const scale = cr.height / content.offsetHeight || 1;
     for (const line of lines) {
@@ -738,7 +743,7 @@
       buildTimeline();
       clock = clockForWord(at) + (ptr < words.length ? frac * words[ptr].dur : 0);
     }
-    if (key === 'zoom' || key === 'linePos') {
+    if (key === 'zoom' || key === 'linePos' || key === 'align') {
       const li = S.mode === 'fixed' ? nearestLine(displayY) : lineOfPtr();
       const offset = displayY - lines[li].y;
       layout();
@@ -759,11 +764,9 @@
   function topMenu(e) {
     const r = e.currentTarget.getBoundingClientRect();
     TP.menu(
-      r.right - 270,
+      r.right - 300,
       r.bottom + 6,
       [
-        { label: 'Mostrar flechas, pausas y emociones', checked: S.marks, onclick: () => set('marks', !S.marks) },
-        { label: 'Melodía: las palabras suben y bajan', checked: S.melody, onclick: () => set('melody', !S.melody) },
         { label: 'Sonido del metrónomo', checked: S.metroSound, onclick: () => set('metroSound', !S.metroSound) },
         {
           label: 'Cuenta atrás',
@@ -868,7 +871,7 @@
 
     const ppm = stepper('ppm', { min: 60, max: 260, step: 1, fmt: (v) => v, unit: 'ppm', title: 'Palabras por minuto', width: 140 });
     const lpm = stepper('lpm', { min: 1, max: 120, step: 0.1, fine: 0.1, fmt: fmtLpm, unit: 'lín/min', title: 'Líneas por minuto', width: 140 });
-    const zoom = stepper('zoom', { min: 50, max: 250, step: 5, fmt: (v) => v + ' %', unit: '', title: 'Tamaño del texto (%)', width: 96 });
+    const zoom = stepper('zoom', { min: 20, max: 100, step: 5, fmt: (v) => v + ' %', unit: '', title: 'Tamaño del texto (20–100 %)', width: 120 });
     const bpm = stepper('bpm', { min: 30, max: 180, step: 1, fmt: (v) => v, unit: 'bpm', title: 'Pulsos por minuto', width: 76 });
     const paceCap = h('div.d-cap');
     const pace = h('div.d-group.d-pace', paceCap, h('div.d-row', ppm, lpm));
@@ -891,30 +894,52 @@
     );
     dockSync.push(() => themes.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.theme)));
 
+    const section = (...kids) => h('div.d-sec', kids);
     dock.replaceChildren(
       h('div.d-transport', restart, playBtn, h('div.d-time', '0:00')),
-      group('Movimiento', seg(MODES, 'mode', setMode)),
-      pace,
-      group('Al leer', mark),
-      group(
-        'Línea de lectura',
-        seg(
-          [
-            { id: 'top', label: 'Arriba', icon: 'lineTop', text: false },
-            { id: 'middle', label: 'En medio', icon: 'lineMid', text: false },
-            { id: 'bottom', label: 'Abajo', icon: 'lineBot', text: false },
-          ],
-          'linePos'
+      section(group('Movimiento', seg(MODES, 'mode', setMode)), pace),
+      section(
+        group(
+          'Al leer',
+          mark,
+          toggle('melody', 'Melodía', 'melody', 'Las palabras suben y bajan con la voz. Apagado: líneas rectas, con sus flechas y pausas'),
+          toggle('marks', 'Marcas', 'marks', 'Flechas, pausas y emociones del guion')
         )
       ),
-      group('Tamaño', zoom),
-      group('Color', themes),
-      group('Metrónomo', toggle('metronome', '', 'metro', 'Metrónomo visual'), bpm),
-      group(
-        'Pantalla',
-        toggle('mirror', '', 'mirror', 'Espejo, para el cristal del teleprompter (M)'),
-        h('button.d-toggle', { title: 'Pantalla completa (F)', onclick: () => TP.native.call('window.fullscreen') }, icon('full', 16))
-      )
+      section(
+        group('Tamaño', zoom),
+        group(
+          'Línea de lectura',
+          seg(
+            [
+              { id: 'top', label: 'Arriba', icon: 'lineTop', text: false },
+              { id: 'middle', label: 'En medio', icon: 'lineMid', text: false },
+              { id: 'bottom', label: 'Abajo', icon: 'lineBot', text: false },
+            ],
+            'linePos'
+          )
+        ),
+        group(
+          'Alineación',
+          seg(
+            [
+              { id: 'left', label: 'A la izquierda', icon: 'alignLeft', text: false },
+              { id: 'center', label: 'Al centro', icon: 'alignCenter', text: false },
+              { id: 'right', label: 'A la derecha', icon: 'alignRight', text: false },
+            ],
+            'align'
+          )
+        )
+      ),
+      section(
+        group('Color', themes),
+        group(
+          'Pantalla',
+          toggle('mirror', '', 'mirror', 'Espejo, para el cristal del teleprompter (M)'),
+          h('button.d-toggle', { title: 'Pantalla completa (F); Esc para salir', onclick: () => TP.native.call('window.fullscreen') }, icon('full', 16))
+        )
+      ),
+      section(group('Metrónomo', toggle('metronome', '', 'metro', 'Metrónomo visual'), bpm))
     );
   }
 
@@ -986,10 +1011,10 @@
         break;
       case '+':
       case '=':
-        set('zoom', clamp(S.zoom + 5, 50, 250));
+        set('zoom', clamp(S.zoom + 5, 20, 100));
         break;
       case '-':
-        set('zoom', clamp(S.zoom - 5, 50, 250));
+        set('zoom', clamp(S.zoom - 5, 20, 100));
         break;
       case 'r':
       case 'R':

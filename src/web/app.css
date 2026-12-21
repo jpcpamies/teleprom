@@ -224,7 +224,8 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 #prompter.idle-cursor, #prompter.idle-cursor * { cursor: none !important; }
 .stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .stage.mirror { transform: scaleX(-1); }
-.content { position: absolute; left: 0; right: 0; top: 0; padding: 0 6.5% 0 7%; will-change: transform; font-weight: 500; letter-spacing: -0.005em; }
+.content { position: absolute; left: 0; top: 0; width: -webkit-max-content; width: max-content; max-width: 100%; padding: 0 6.5% 0 7%; will-change: transform; font-weight: 500; letter-spacing: -0.005em; }
+.content.nowrap { max-width: none; }
 .content.nowrap .ln { white-space: nowrap; }
 .script-end { margin: 2.2em 0 0; text-align: center; font-size: 0.45em; color: var(--p-pause); letter-spacing: 0.2em; }
 
@@ -294,22 +295,24 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .p-btn:hover { background: var(--p-edge); }
 .p-title { flex: 1; text-align: center; font-size: 14px; font-weight: 600; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.dock { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 14px); width: max-content; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 10px 18px; padding: 12px 18px 13px; border-radius: 24px; background: rgba(30, 29, 36, 0.94); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); color: #f5f5f7; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.08); font-size: 13px; }
+.dock { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 14px); width: max-content; max-width: calc(100% - 32px); display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 10px; padding: 12px; border-radius: 26px; background: rgba(30, 29, 36, 0.94); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); color: #f5f5f7; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.08); font-size: 13px; }
 .chrome-on .dock { transform: translate(-50%, 0); }
-.d-transport { display: flex; align-items: center; gap: 8px; align-self: center; }
+.d-transport { display: flex; align-items: center; gap: 8px; align-self: center; padding: 0 8px 0 6px; }
+/* One card per family of controls, so the dock reads as sections instead of one long strip. */
+.d-sec { display: flex; align-items: flex-end; gap: 22px; padding: 11px 16px 13px; border-radius: 16px; background: rgba(255, 255, 255, 0.055); }
 .d-play { width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; }
 .d-play:hover { background: #e9e6ff; }
 .d-icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #d6d6dc; }
 .d-icon:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .d-time { min-width: 74px; font-variant-numeric: tabular-nums; color: #c9c9d1; font-size: 12.5px; white-space: nowrap; }
-.d-group { display: flex; flex-direction: column; gap: 6px; }
-.d-cap { font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8f8e9c; white-space: nowrap; }
-.d-row { display: flex; align-items: center; gap: 6px; height: 32px; }
+.d-group { display: flex; flex-direction: column; gap: 8px; }
+.d-cap { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #8f8e9c; white-space: nowrap; }
+.d-row { display: flex; align-items: center; gap: 8px; height: 34px; }
 .d-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, 0.09); gap: 2px; }
-.d-seg button { height: 26px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; color: #d4d4db; white-space: nowrap; }
+.d-seg button { height: 28px; padding: 0 11px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; color: #d4d4db; white-space: nowrap; }
 .d-seg button:hover { color: #fff; }
 .d-seg button.on { background: #fff; color: #111; font-weight: 600; }
-.d-toggle { height: 32px; padding: 0 11px; border-radius: 10px; display: inline-flex; align-items: center; gap: 7px; background: rgba(255, 255, 255, 0.09); color: #d4d4db; white-space: nowrap; }
+.d-toggle { height: 34px; padding: 0 12px; border-radius: 10px; display: inline-flex; align-items: center; gap: 7px; background: rgba(255, 255, 255, 0.09); color: #d4d4db; white-space: nowrap; }
 .d-toggle:hover { color: #fff; background: rgba(255, 255, 255, 0.14); }
 .d-toggle.on { background: #8f7dff; color: #fff; font-weight: 600; }
 .d-toggle.disabled { opacity: 0.35; pointer-events: none; }
@@ -428,7 +431,7 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 /* ===== Older WebKit: no `gap` between flex items (macOS 10.15 to 11.2) =====
    core.js adds `nfg` to <html> there. Every flex `gap` above is repeated here as
    margins, so the layout is the same to the pixel. Keep the two in step. */
-.nfg .btn, .nfg .side-item, .nfg .top, .nfg .search, .nfg .chip, .nfg .sec-tools, .nfg .card, .nfg .empty-actions, .nfg .dialog-actions, .nfg .menu-item, .nfg .set-tab, .nfg .set-row, .nfg .set-foot, .nfg .seg, .nfg .seg button, .nfg .set-slider, .nfg .theme-cards, .nfg .theme-sample, .nfg .folder-row, .nfg .skill-head, .nfg .skill-actions, .nfg .about, .nfg .key-row, .nfg .path-row, .nfg .p-meter, .nfg .p-top, .nfg .p-btn, .nfg .d-transport, .nfg .d-row, .nfg .d-seg, .nfg .d-seg button, .nfg .d-toggle, .nfg .d-stepper, .nfg .d-themes, .nfg .set-nav, .nfg .theme-card, .nfg .d-group, .nfg .sec-head, .nfg .chips, .nfg .card-tags, .nfg .dock { gap: 0; }
+.nfg .d-sec, .nfg .btn, .nfg .side-item, .nfg .top, .nfg .search, .nfg .chip, .nfg .sec-tools, .nfg .card, .nfg .empty-actions, .nfg .dialog-actions, .nfg .menu-item, .nfg .set-tab, .nfg .set-row, .nfg .set-foot, .nfg .seg, .nfg .seg button, .nfg .set-slider, .nfg .theme-cards, .nfg .theme-sample, .nfg .folder-row, .nfg .skill-head, .nfg .skill-actions, .nfg .about, .nfg .key-row, .nfg .path-row, .nfg .p-meter, .nfg .p-top, .nfg .p-btn, .nfg .d-transport, .nfg .d-row, .nfg .d-seg, .nfg .d-seg button, .nfg .d-toggle, .nfg .d-stepper, .nfg .d-themes, .nfg .set-nav, .nfg .theme-card, .nfg .d-group, .nfg .sec-head, .nfg .chips, .nfg .card-tags, .nfg .dock { gap: 0; }
 .nfg .btn > :not(.hidden) ~ * { margin-left: 6px; }
 .nfg .side-item > :not(.hidden) ~ * { margin-left: 10px; }
 .nfg .top > :not(.hidden) ~ * { margin-left: 10px; }
@@ -457,7 +460,8 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .nfg .p-top > :not(.hidden) ~ * { margin-left: 12px; }
 .nfg .p-btn > :not(.hidden) ~ * { margin-left: 4px; }
 .nfg .d-transport > :not(.hidden) ~ * { margin-left: 8px; }
-.nfg .d-row > :not(.hidden) ~ * { margin-left: 6px; }
+.nfg .d-row > :not(.hidden) ~ * { margin-left: 8px; }
+.nfg .d-sec > :not(.hidden) ~ * { margin-left: 22px; }
 .nfg .d-seg > :not(.hidden) ~ * { margin-left: 2px; }
 .nfg .d-seg button > :not(.hidden) ~ * { margin-left: 6px; }
 .nfg .d-toggle > :not(.hidden) ~ * { margin-left: 7px; }
@@ -466,11 +470,11 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .nfg .sec-head > :not(.hidden) ~ :not(.sec-tools) { margin-left: 8px; }
 .nfg .set-nav > :not(.hidden) ~ * { margin-top: 2px; }
 .nfg .theme-card > :not(.hidden) ~ * { margin-top: 6px; }
-.nfg .d-group > :not(.hidden) ~ * { margin-top: 6px; }
+.nfg .d-group > :not(.hidden) ~ * { margin-top: 8px; }
 /* Wrapping rows: each item carries the gap and the container gives it back. */
 .nfg .chips { padding: 4px 32px 6px 40px; }
 .nfg .chips > * { margin: 0 8px 8px 0; }
 .nfg .card-tags { margin: 5px -5px -5px 0; }
 .nfg .card-tags > * { margin: 0 5px 5px 0; }
-.nfg .dock { padding: 7px 9px 8px; }
-.nfg .dock > * { margin: 5px 9px; }
+.nfg .dock { padding: 7px; }
+.nfg .dock > * { margin: 5px; }
