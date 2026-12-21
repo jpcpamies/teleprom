@@ -160,6 +160,34 @@ func scanFolders(_ folders: [String]) -> [[String: Any]] {
     return found
 }
 
+/// Folders that exist but macOS will not let the app list (access to Documents, Desktop,
+/// Downloads or an external disk was refused): they look empty unless the user is told.
+func blockedFolders(_ folders: [String]) -> [String] {
+    folders.filter { fm.fileExists(atPath: $0) && (try? fm.contentsOfDirectory(atPath: $0)) == nil }
+}
+
+// MARK: - Permissions (what the voice mode needs)
+
+func microphonePermission() -> String {
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized: return "granted"
+    case .denied: return "denied"
+    case .restricted: return "restricted"
+    default: return "undetermined"
+    }
+}
+
+func speechPermission() -> String {
+    switch SFSpeechRecognizer.authorizationStatus() {
+    case .authorized: return "granted"
+    case .denied: return "denied"
+    case .restricted: return "restricted"
+    default: return "undetermined"
+    }
+}
+
+func permissions() -> [String: Any] { ["mic": microphonePermission(), "speech": speechPermission()] }
+
 // MARK: - Skills bundled with the app
 
 func listSkills() -> [[String: Any]] {
@@ -403,7 +431,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             DispatchQueue.global(qos: .userInitiated).async {
                 let files = scanFolders(folders)
                 let missing = folders.filter { !fm.fileExists(atPath: $0) }
-                DispatchQueue.main.async { replyHandler(["files": files, "missing": missing], nil) }
+                let blocked = blockedFolders(folders)
+                DispatchQueue.main.async { replyHandler(["files": files, "missing": missing, "blocked": blocked], nil) }
             }
 
         case "script.read":
@@ -456,6 +485,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let hints = body["hints"] as? [String] ?? []
             speech.start(locale: locale, hints: hints) { replyHandler($0, nil) }
 
+        case "permissions.status":
+            replyHandler(permissions(), nil)
+
+        case "permissions.request":
+            // macOS shows its own dialog the first time; once answered, this returns at once
+            // and the only way to change the answer is System Settings.
+            if body["kind"] as? String == "mic" {
+                AVCaptureDevice.requestAccess(for: .audio) { _ in DispatchQueue.main.async { replyHandler(permissions(), nil) } }
+            } else {
+                SFSpeechRecognizer.requestAuthorization { _ in DispatchQueue.main.async { replyHandler(permissions(), nil) } }
+            }
+
         case "speech.stop":
             speech.stop()
             replyHandler(true, nil)
@@ -466,7 +507,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "app.info":
             let info = Bundle.main.infoDictionary ?? [:]
-            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path], nil)
+            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path,
+                          "osMajor": ProcessInfo.processInfo.operatingSystemVersion.majorVersion], nil)
 
         case "clipboard.copy":
             let board = NSPasteboard.general
