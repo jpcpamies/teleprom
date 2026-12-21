@@ -540,6 +540,29 @@ func listSkills() -> [[String: Any]] {
 /// Listens to the microphone and streams what it hears to the web app, which matches it
 /// against the script. Recognition tasks are short-lived, so a new one starts whenever
 /// the current one ends; the web app only looks at the last few words of each.
+/// Invisible band along the top edge that behaves like the title bar the window hides:
+/// drag to move the window (to another screen too), double-click to zoom or minimise as the
+/// user set in System Settings. The web page keeps its buttons below it.
+final class TitleStrip: NSView {
+    static let height: CGFloat = 28
+
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let window = window else { return }
+        if event.clickCount == 2 {
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") ?? "Maximize" {
+            case "Minimize": window.performMiniaturize(nil)
+            case "None": break
+            default: window.performZoom(nil)
+            }
+            return
+        }
+        window.performDrag(with: event)
+    }
+}
+
 final class SpeechListener {
     var emit: (([String: Any]) -> Void)?
     private let engine = AVAudioEngine()
@@ -705,7 +728,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.backgroundColor = .white
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenPrimary)
-        window.contentView = webView
+        // The page fills the whole window, title bar included, so a web view alone would swallow
+        // every drag. A thin native strip on top gives back what the hidden title bar did.
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 1240, height: 800))
+        webView.frame = content.bounds
+        webView.autoresizingMask = [.width, .height]
+        content.addSubview(webView)
+        let strip = TitleStrip(frame: NSRect(x: 0, y: content.bounds.height - TitleStrip.height, width: content.bounds.width, height: TitleStrip.height))
+        strip.autoresizingMask = [.width, .minYMargin]
+        content.addSubview(strip)
+        window.contentView = content
+        // In full screen there is no window to move: the strip steps aside so clicks reach the page.
+        NotificationCenter.default.addObserver(forName: NSWindow.willEnterFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = true }
+        NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { _ in strip.isHidden = false }
         window.center()
         window.setFrameAutosaveName("TeleProm.main")
         window.makeKeyAndOrderFront(nil)

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin publicar
+
+- La ventana se puede arrastrar desde la franja superior (también a otra pantalla), y un doble clic ahí la amplía como en cualquier app de Mac.
+
 ## 0.1.4 — 2026-12-21
 
 - Botón «+» en la biblioteca: además de añadir carpetas, permite pegar o escribir un texto cualquiera (también con Archivo › Nuevo texto, ⌘N). Se guarda en «Mis textos», dentro de la app, y se puede mover a la papelera desde su menú.
