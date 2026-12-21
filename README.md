@@ -82,7 +82,9 @@ TeleProm entiende estas marcas en HTML, Markdown, texto (con las palabras apoyad
 Abre un guion sin marcas (texto, Markdown, Word, RTF, PDF o un texto pegado con **+**) y pulsa **Adaptar**, arriba a la derecha del teleprompter. También está en la biblioteca: botón derecho sobre el guion › **Adaptar con Claude**. Claude aplica el skill `guion-teleprom`: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan.
 
 - **El texto no cambia.** TeleProm coloca las marcas de Claude sobre las palabras originales y, si el texto de Claude no coincide letra por letra con el tuyo, no guarda nada.
-- **El original no se toca.** La versión adaptada se guarda como un archivo nuevo junto al original (`Nombre - TeleProm.html`) y se abre en el teleprompter.
+- **El original no se toca.** La versión adaptada se guarda como un HTML nuevo en la carpeta `Adaptados con Claude`, dentro de la carpeta de guiones del original (para un texto pegado con «+», dentro de la primera carpeta de guiones que hayas añadido), y se abre en el teleprompter.
+- **Queda adaptado.** Desde entonces, la biblioteca muestra la versión adaptada en lugar del original, y abrir el original abre la adaptada. Si borras la adaptada, el original vuelve tal cual.
+- **Marca «Musicalidad».** Cada guion con marcas (los adaptados y cualquier HTML que ya las tenga) lleva esa marca en la biblioteca, y el filtro «Musicalidad» los muestra todos.
 - **Sin claves.** TeleProm usa el [Claude Code](https://claude.com/claude-code) que tengas instalado en el Mac, con tu sesión y tu plan de Claude: no pide ni guarda contraseñas ni claves. Si falta Claude Code o la sesión, la app lo dice y te lleva a instalarlo o a iniciar sesión. El estado se ve en **Ajustes › Claude**.
 - A Claude solo se le envía el texto del guion que adaptas.
 

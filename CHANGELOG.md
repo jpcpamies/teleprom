@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## Sin publicar
+
+- Un guion adaptado con Claude queda adaptado: la biblioteca muestra su versión adaptada en lugar del original, y abrirlo de nuevo la abre directamente, sin volver a pulsar «Adaptar». Si se borra la versión adaptada, el original vuelve tal cual.
+- La versión adaptada se guarda en la carpeta «Adaptados con Claude», dentro de la carpeta de guiones del original; un texto pegado con «+» se adapta en la primera carpeta de guiones añadida. Las adaptaciones hechas con la 0.1.4 («Nombre - TeleProm.html») se enlazan solas con su original.
+- Marca «Musicalidad» en la biblioteca para cada guion con marcas, también los HTML que ya las tenían, y un filtro «Musicalidad» junto a los formatos.
+
 ## 0.1.5 — 2026-12-21
 
 - Actualizaciones automáticas: TeleProm busca una versión nueva al abrirse y una vez al día, y la instala con un clic (la descarga, sustituye la app y la vuelve a abrir). También desde TeleProm › Buscar actualizaciones… y Ajustes › Acerca de. Si estás leyendo un guion, el aviso espera a que lo cierres.
