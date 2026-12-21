@@ -16,10 +16,14 @@ DMG="dist/TeleProm-$VERSION.dmg"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
+# Sparkle, the updater: downloaded once into .sparkle/ (see scripts/sparkle.sh).
+source scripts/sparkle.sh
+sparkle_fetch
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 for arch in arm64 x86_64; do
-  swiftc -swift-version 5 -O -target "$arch-apple-macos$MIN_OS" src/main.swift -o "$TMP/TeleProm-$arch"
+  swiftc -swift-version 5 -O -target "$arch-apple-macos$MIN_OS" "${SPARKLE_SWIFT_FLAGS[@]}" src/main.swift -o "$TMP/TeleProm-$arch"
 done
 lipo -create "$TMP/TeleProm-arm64" "$TMP/TeleProm-x86_64" -output "$APP/Contents/MacOS/TeleProm"
 cp src/Info.plist "$APP/Contents/"
@@ -35,8 +39,9 @@ iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns
 
 # Ad hoc signature: no personal certificate inside the download.
 # Without an Apple Developer ID + notarization, Gatekeeper asks the user to approve it once.
+sparkle_embed "$APP" -
 codesign --force --sign - "$APP"
-codesign --verify --strict "$APP"
+codesign --verify --deep --strict "$APP"
 
 # Disk image with the drag-to-Applications window (layout in scripts/dmg-settings.py).
 # dmgbuild writes the Finder layout itself, so no Finder automation is needed.
