@@ -7,7 +7,8 @@ app = defines["app"]
 name = os.path.basename(app)
 
 format = "UDZO"
-files = [app]
+guide = defines["guide"]
+files = [app, guide]
 symlinks = {"Applications": "/Applications"}
 background = defines["background"]
 
@@ -17,11 +18,11 @@ show_tab_view = False
 show_toolbar = False
 show_pathbar = False
 show_sidebar = False
-window_rect = ((240, 180), (640, 400))
+window_rect = ((240, 120), (640, 570))
 
-icon_size = 128
+icon_size = 104
 text_size = 13
 arrange_by = None
 include_icon_view_settings = True
 include_list_view_settings = False
-icon_locations = {name: (160, 190), "Applications": (480, 190)}
+icon_locations = {name: (160, 120), "Applications": (480, 120), os.path.basename(guide): (112, 478)}

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeleProm · Primeros pasos</title>
+<!-- Travels inside the disk image as "Primeros pasos.html": how to get past the notice
+     macOS shows the first time (the app is not notarized). Plain CSS so that it also
+     reads well in the Safari of macOS 10.15. -->
+<style>
+  body { margin: 0; padding: 48px 20px 64px; background: #f6f4ff; color: #0d0d0d; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; letter-spacing: -0.02em; }
+  .lead { margin: 0 0 28px; color: #4a4a55; }
+  .step { position: relative; margin: 0 0 14px; padding: 20px 22px 20px 70px; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(40, 30, 120, 0.08), 0 8px 24px rgba(40, 30, 120, 0.06); }
+  .n { position: absolute; left: 22px; top: 20px; width: 32px; height: 32px; border-radius: 50%; background: #6d5cf6; color: #fff; font-weight: 700; text-align: center; line-height: 32px; }
+  h2 { margin: 2px 0 4px; font-size: 18px; }
+  p { margin: 0 0 10px; color: #3c3c43; }
+  .art { display: inline-block; margin: 6px 0 4px; padding: 12px; border-radius: 12px; border: 1px solid #e6e6ec; background: #fafafc; font-size: 13px; }
+  .b { display: block; min-width: 190px; margin: 0 0 6px; padding: 6px 12px; border-radius: 8px; background: #ececf0; color: #6e6e73; text-align: center; }
+  .b:last-child { margin-bottom: 0; }
+  .b.hot { background: #6d5cf6; color: #fff; font-weight: 600; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #6d5cf6; }
+  .b.plain { background: none; text-align: left; padding-left: 0; }
+  .go { display: inline-block; margin: 4px 0 6px; padding: 10px 18px; border-radius: 999px; background: #0d0d0d; color: #fff; font-weight: 600; text-decoration: none; }
+  .go:hover { background: #2a2a2a; }
+  .note { font-size: 14px; color: #6e6e73; }
+  .foot { margin: 26px 4px 0; font-size: 14px; color: #6e6e73; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Abrir TeleProm por primera vez</h1>
+  <p class="lead">Después de arrastrar TeleProm a Aplicaciones, macOS muestra un aviso la primera vez que la abres. Es normal: la app todavía no está registrada en Apple. Solo hay que hacerlo una vez.</p>
+
+  <div class="step"><span class="n">1</span>
+    <h2>Abre TeleProm y pulsa «Aceptar»</h2>
+    <p>Aparece el aviso «No se ha abierto TeleProm». Pulsa <b>Aceptar</b>. No pulses «Trasladar a la Papelera»: eso borra la app.</p>
+    <div class="art"><span class="b">Trasladar a la Papelera</span><span class="b hot">Aceptar</span></div>
+  </div>
+
+  <div class="step"><span class="n">2</span>
+    <h2>Abre Privacidad y seguridad</h2>
+    <p>Este botón abre Ajustes del Sistema en el sitio correcto. Si el navegador pregunta si puede abrirlo, permite.</p>
+    <a class="go" href="x-apple.systempreferences:com.apple.preference.security">Abrir Privacidad y seguridad</a>
+    <p class="note">A mano: menú Apple › Ajustes del Sistema › Privacidad y seguridad.</p>
+  </div>
+
+  <div class="step"><span class="n">3</span>
+    <h2>Pulsa «Abrir igualmente»</h2>
+    <p>Baja hasta el apartado <b>Seguridad</b>. Verás «Se ha bloqueado TeleProm». Pulsa <b>Abrir igualmente</b> y confirma con tu contraseña o Touch ID.</p>
+    <div class="art"><span class="b plain">Se ha bloqueado «TeleProm»…</span><span class="b hot">Abrir igualmente</span></div>
+    <p class="note">El botón solo aparece durante una hora después del paso 1. Si no lo ves, vuelve a abrir TeleProm y repite.</p>
+  </div>
+
+  <div class="step"><span class="n">4</span>
+    <h2>Listo</h2>
+    <p>TeleProm se abre y, desde ahora, siempre con doble clic. Dentro, una guía corta te lleva por los permisos de micrófono y de reconocimiento de voz.</p>
+  </div>
+
+  <p class="foot">En macOS 14 o anterior es más corto: en Aplicaciones, clic derecho sobre TeleProm › <b>Abrir</b> › <b>Abrir</b>.</p>
+</main>
+</body>
+</html>

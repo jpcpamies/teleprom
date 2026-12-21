@@ -45,11 +45,13 @@ if [ ! -x "$VENV/bin/dmgbuild" ]; then
   python3 -m venv "$VENV"
   "$VENV/bin/pip" install --quiet dmgbuild
 fi
+# The guide past the first-launch notice travels in the image, next to the app.
+cp src/dmg-guide.html "$TMP/Primeros pasos.html"
 swiftc -swift-version 5 src/dmg-background.swift -o "$TMP/dmg-background"
 "$TMP/dmg-background" "$TMP/bg.png" 1
 "$TMP/dmg-background" "$TMP/bg@2x.png" 2
 tiffutil -cathidpicheck "$TMP/bg.png" "$TMP/bg@2x.png" -out "$TMP/background.tiff" 2>/dev/null
-"$VENV/bin/dmgbuild" -s scripts/dmg-settings.py -D app="$APP" -D background="$TMP/background.tiff" "TeleProm" "$DMG"
+"$VENV/bin/dmgbuild" -s scripts/dmg-settings.py -D app="$APP" -D guide="$TMP/Primeros pasos.html" -D background="$TMP/background.tiff" "TeleProm" "$DMG"
 
 "$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
 rm -rf dist/stage.noindex
