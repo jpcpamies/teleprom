@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Actualizaciones automáticas: TeleProm busca una versión nueva al abrirse y una vez al día, y la instala con un clic (la descarga, sustituye la app y la vuelve a abrir). También desde TeleProm › Buscar actualizaciones… y Ajustes › Acerca de. Si estás leyendo un guion, el aviso espera a que lo cierres.
+- Esta versión hay que instalarla a mano una última vez; las siguientes llegarán solas.
 - La ventana se puede arrastrar desde la franja superior (también a otra pantalla), y un doble clic ahí la amplía como en cualquier app de Mac.
 
 ## 0.1.4 — 2026-12-21

@@ -124,6 +124,16 @@ TeleProm todavía no está firmada con un certificado de desarrollador de Apple,
 
 En macOS 14 o anterior es más corto: clic derecho sobre TeleProm en Aplicaciones, **Abrir**, y otra vez **Abrir** en el aviso.
 
+## Actualizaciones
+
+TeleProm busca una versión nueva al abrirse y una vez al día. Cuando la hay, muestra una ventana con las novedades y el botón **Instalar actualización**: la descarga, sustituye la app y la vuelve a abrir. Tus guiones, carpetas y ajustes no se tocan. Si estás leyendo un guion, el aviso espera a que lo cierres.
+
+También puedes buscarla a mano con **TeleProm › Buscar actualizaciones…** o en **Ajustes › Acerca de**.
+
+Las versiones 0.1.4 y anteriores no se actualizan solas: instala una vez la última desde [Releases](../../releases/latest) y a partir de ahí lo hará la app. Las actualizaciones que instala la propia app no vuelven a mostrar el aviso de macOS de la primera apertura.
+
+La actualización la hace [Sparkle](https://sparkle-project.org). Cada versión va firmada (EdDSA) y la app rechaza cualquier descarga que no lleve esa firma.
+
 ## Novedades
 
 Consulta el [registro de cambios](CHANGELOG.md).
@@ -136,11 +146,22 @@ Solo hacen falta las Command Line Tools de Xcode.
 scripts/build.sh
 ```
 
-Compila, firma e instala `/Applications/TeleProm.app`. Para la imagen de disco universal lista para publicar (`dist/TeleProm-<versión>.dmg`):
+Compila, firma e instala `/Applications/TeleProm.app`. La primera vez descarga Sparkle (la versión fijada en `scripts/sparkle.sh`, comprobada con su SHA-256) en `.sparkle/`, fuera de git. Para la imagen de disco universal lista para publicar (`dist/TeleProm-<versión>.dmg`):
 
 ```bash
 scripts/release.sh
 ```
+
+### Publicar una versión
+
+1. Sube `CFBundleShortVersionString` y `CFBundleVersion` en `src/Info.plist`. Sparkle compara `CFBundleVersion`: tiene que crecer en cada versión.
+2. En `CHANGELOG.md`, pon las novedades bajo `## <versión> — <fecha>`: son las notas que verá quien actualice.
+3. Ejecuta `scripts/release.sh`. Además de la imagen de disco, genera `dist/appcast.xml`: el aviso que leen las copias instaladas, con la versión, las notas y la firma de la descarga.
+4. Crea la release de GitHub con la etiqueta `v<versión>` y adjunta **los dos archivos**. Las apps leen `releases/latest/download/appcast.xml`, así que el aviso y la descarga se publican a la vez.
+
+La firma usa una clave privada que solo está en el Llavero del Mac que publica (nunca en este repositorio); su mitad pública es `SUPublicEDKey` en `src/Info.plist`. Sin esa clave, `scripts/release.sh` se detiene antes de compilar. Si se pierde, las copias instaladas rechazarán las versiones nuevas y habrá que reinstalar a mano: conviene guardar una copia (`.sparkle/<versión>/bin/generate_keys -x archivo`) en un gestor de contraseñas.
+
+Sparkle se queda en la serie 2.9: es la última que funciona en macOS 10.15 (la 2.10 pide macOS 12).
 
 ### Desarrollo
 
