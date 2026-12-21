@@ -52,8 +52,7 @@ input, select { font: inherit; color: inherit; }
 #library { display: flex; }
 .side { width: 264px; flex: none; background: var(--side); display: flex; flex-direction: column; border-right: 1px solid #f0f0f0; }
 .side-top { height: 50px; flex: none; }
-.brand { display: flex; align-items: center; gap: 9px; padding: 2px 18px 14px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
-.brand img { width: 26px; height: 26px; }
+.brand { padding: 3px 18px 15px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .side-scroll { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
 .side-foot { padding: 8px; border-top: 1px solid #efefef; }
 .side-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; color: #1c1c1e; }
@@ -328,9 +327,8 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 /* ===== Older WebKit: no `gap` between flex items (macOS 10.15 to 11.2) =====
    core.js adds `nfg` to <html> there. Every flex `gap` above is repeated here as
    margins, so the layout is the same to the pixel. Keep the two in step. */
-.nfg .btn, .nfg .brand, .nfg .side-item, .nfg .top, .nfg .search, .nfg .chip, .nfg .sec-tools, .nfg .card, .nfg .empty-actions, .nfg .dialog-actions, .nfg .menu-item, .nfg .set-tab, .nfg .set-row, .nfg .set-foot, .nfg .seg, .nfg .seg button, .nfg .set-slider, .nfg .theme-cards, .nfg .theme-sample, .nfg .folder-row, .nfg .skill-head, .nfg .skill-actions, .nfg .about, .nfg .key-row, .nfg .path-row, .nfg .p-meter, .nfg .p-top, .nfg .p-btn, .nfg .d-transport, .nfg .d-row, .nfg .d-seg, .nfg .d-seg button, .nfg .d-toggle, .nfg .d-stepper, .nfg .d-themes, .nfg .set-nav, .nfg .theme-card, .nfg .d-group, .nfg .sec-head, .nfg .chips, .nfg .card-tags, .nfg .dock { gap: 0; }
+.nfg .btn, .nfg .side-item, .nfg .top, .nfg .search, .nfg .chip, .nfg .sec-tools, .nfg .card, .nfg .empty-actions, .nfg .dialog-actions, .nfg .menu-item, .nfg .set-tab, .nfg .set-row, .nfg .set-foot, .nfg .seg, .nfg .seg button, .nfg .set-slider, .nfg .theme-cards, .nfg .theme-sample, .nfg .folder-row, .nfg .skill-head, .nfg .skill-actions, .nfg .about, .nfg .key-row, .nfg .path-row, .nfg .p-meter, .nfg .p-top, .nfg .p-btn, .nfg .d-transport, .nfg .d-row, .nfg .d-seg, .nfg .d-seg button, .nfg .d-toggle, .nfg .d-stepper, .nfg .d-themes, .nfg .set-nav, .nfg .theme-card, .nfg .d-group, .nfg .sec-head, .nfg .chips, .nfg .card-tags, .nfg .dock { gap: 0; }
 .nfg .btn > :not(.hidden) ~ * { margin-left: 6px; }
-.nfg .brand > :not(.hidden) ~ * { margin-left: 9px; }
 .nfg .side-item > :not(.hidden) ~ * { margin-left: 10px; }
 .nfg .top > :not(.hidden) ~ * { margin-left: 10px; }
 .nfg .search > :not(.hidden) ~ * { margin-left: 8px; }

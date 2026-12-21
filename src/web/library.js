@@ -347,7 +347,7 @@
     const side = h(
       'aside.side',
       h('div.side-top'),
-      h('div.brand', h('img', { src: 'icon.png', alt: '' }), h('span', 'TeleProm')),
+      h('div.brand', 'TeleProm'),
       h(
         'div.side-scroll',
         sideItem({ ic: 'all', label: 'Todos los guiones', count: all.filter((f) => !metaOf(f).done).length, active: filter.view === 'all', onclick: () => setView('all') }),
