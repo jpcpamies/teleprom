@@ -22,7 +22,7 @@ TeleProm es una app de Mac para grabar vídeo leyendo un guion sin que parezca l
 Idea de Jordi Querol y Jordi Pàmies. La técnica de musicalidad del texto es de Jordi Querol.
 
 <p align="center">
-  <img src="docs/teleprompter.png" width="760" alt="Teleprompter en modo karaoke">
+  <img src="docs/teleprompter.png" width="760" alt="Teleprompter con un guion marcado">
 </p>
 
 ## Biblioteca
@@ -50,16 +50,17 @@ Todo se controla desde el dock inferior, que aparece al bajar el cursor y se esc
 | Bloque | Opciones |
 | --- | --- |
 | Movimiento | **Voz**: el texto avanza cuando lo dices y te espera si improvisas. **Karaoke**: la app marca el ritmo palabra a palabra, más lento en las palabras apoyadas y en las emociones calmadas. **Fija**: velocidad constante en líneas por minuto, con pasos de 0,1. |
-| Marcar palabras | Ilumina lo ya dicho (voz y karaoke). |
+| Al leer | **Marcar palabras** ilumina lo ya dicho (voz y karaoke). **Melodía**: las palabras suben y bajan con la voz; apagada, las líneas van rectas y conservan flechas y pausas. **Marcas** muestra u oculta flechas, pausas y emociones. |
+| Tamaño | De 20 a 100 %. Al 100 % la línea más larga ocupa todo el ancho de la ventana. En un guion con musicalidad los saltos de línea no cambian nunca. |
 | Línea de lectura | Arriba, en medio o abajo. |
-| Tamaño | Zoom del texto. En un guion con musicalidad los saltos de línea no cambian nunca. |
-| Color | Contraste (negro), Pastel (oscuro suave) y Papel (claro). |
+| Alineación | Izquierda, centro o derecha, cuando el texto no ocupa todo el ancho. |
+| Color | Contraste (negro), Pastel (lila claro) y Papel (blanco cálido). |
 | Metrónomo | Pulso visual abajo a la derecha, con clic opcional. |
 | Pantalla | Espejo y pantalla completa. |
 
 Los valores de partida se eligen en **Ajustes** (los tres puntos, arriba a la derecha). Lo que cambies en el dock vale para esa sesión; desde el menú del teleprompter puedes guardarlo como predeterminado.
 
-Atajos: `Espacio` reproducir o pausar · `↑ ↓` ritmo · `← →` línea anterior o siguiente · `+ −` tamaño · `1 2 3` voz, karaoke, fija · `H` marcar palabras · `M` metrónomo · `F` pantalla completa · `R` reiniciar · `Esc` volver.
+Atajos: `Espacio` reproducir o pausar · `↑ ↓` ritmo · `← →` línea anterior o siguiente · `+ −` tamaño · `1 2 3` voz, karaoke, fija · `H` marcar palabras · `M` metrónomo · `F` pantalla completa · `R` reiniciar · `Esc` salir de la pantalla completa o volver a la biblioteca.
 
 ## Guiones con musicalidad
 
