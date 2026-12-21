@@ -329,7 +329,7 @@
         }
         const row = TP.h(
           'div.menu-item' + (it.danger ? '.danger' : '') + (it.disabled ? '.disabled' : ''),
-          it.icon ? TP.icon(it.icon, 16) : TP.h('span.ic.empty'),
+          it.icon ? TP.icon(it.icon, 16) : TP.h('span.ic.ic-none'),
           TP.h('span.menu-label', it.label),
           it.checked ? TP.icon('check', 15) : null,
           it.items ? TP.icon('chevron', 13) : null

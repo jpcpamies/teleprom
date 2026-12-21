@@ -29,7 +29,7 @@ input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 .spacer { flex: 1; }
 .ic { display: inline-flex; flex: none; }
-.ic.empty { width: 16px; }
+.ic.ic-none { width: 16px; }
 .view { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 
 /* ---------- buttons, fields ---------- */
