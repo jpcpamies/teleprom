@@ -1,0 +1,623 @@
+// TeleProm web app · library: the home screen. Folders of scripts, search, format chips,
+// categories (collapsible, reorderable), tags and the "completed" mark.
+(function () {
+  const TP = window.TP;
+  const { h, icon } = TP;
+
+  const L = (TP.library = { files: [], missing: [], loading: false });
+  const filter = { q: '', format: 'all', view: 'all', tags: new Set(), folder: null };
+  const EXAMPLE = { path: 'builtin:bienvenida.html', name: 'Bienvenida a TeleProm', ext: 'html', builtin: true, folder: '', dir: '' };
+  L.EXAMPLE = EXAMPLE;
+  let lastScan = 0;
+
+  // ---------- data ----------
+
+  L.refresh = async function (quiet) {
+    const folders = TP.state.folders.map((f) => f.path);
+    if (!folders.length) {
+      L.files = [];
+      L.missing = [];
+      L.render();
+      return;
+    }
+    L.loading = !quiet;
+    if (!quiet) L.render();
+    try {
+      const res = await TP.native.call('library.scan', { folders });
+      L.files = res.files || [];
+      L.missing = res.missing || [];
+    } catch (e) {
+      console.error(e);
+      TP.toast('No se han podido leer las carpetas: ' + (e.message || e));
+    }
+    lastScan = Date.now();
+    L.loading = false;
+    L.files.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' }));
+    L.render();
+  };
+
+  L.addFolder = async function () {
+    const picked = await TP.native.call('folder.pick');
+    if (!picked || !picked.length) return;
+    for (const path of picked) {
+      if (TP.state.folders.some((f) => f.path === path)) continue;
+      TP.state.folders.push({ path, name: path.split('/').filter(Boolean).pop() || path });
+    }
+    TP.saveState();
+    await L.refresh();
+  };
+
+  function removeFolder(folder) {
+    TP.state.folders = TP.state.folders.filter((f) => f.path !== folder.path);
+    if (filter.folder === folder.path) filter.folder = null;
+    TP.saveState();
+    L.refresh();
+  }
+
+  const metaOf = (file) => TP.state.scripts[file.path] || { category: null, tags: [], done: false };
+  const allTags = () => {
+    const set = new Set();
+    const known = new Set(L.files.map((f) => f.path));
+    for (const [path, m] of Object.entries(TP.state.scripts)) if (known.has(path)) (m.tags || []).forEach((t) => set.add(t));
+    return [...set].sort((a, b) => a.localeCompare(b, 'es'));
+  };
+  const categoryExists = (id) => TP.state.categories.some((c) => c.id === id);
+  const categoryOf = (file) => {
+    const id = metaOf(file).category;
+    return id && categoryExists(id) ? id : null;
+  };
+
+  function matches(file) {
+    const m = metaOf(file);
+    if (filter.format !== 'all' && TP.formatOf(file.ext) !== filter.format) return false;
+    if (filter.folder && file.folder !== filter.folder) return false;
+    for (const t of filter.tags) if (!(m.tags || []).includes(t)) return false;
+    if (filter.q) {
+      const q = TP.norm(filter.q);
+      const hay = TP.norm(file.name + ' ' + (m.tags || []).join(' '));
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }
+
+  // ---------- actions ----------
+
+  async function newCategory(thenAssign) {
+    const name = await TP.ask({ title: 'Nueva categoría', placeholder: 'Por ejemplo: YouTube, Academia, Clientes…', ok: 'Crear' });
+    if (!name) return;
+    const cat = { id: TP.uid(), name, collapsed: false };
+    TP.state.categories.push(cat);
+    if (thenAssign) TP.meta(thenAssign.path).category = cat.id;
+    TP.saveState();
+    L.render();
+  }
+
+  async function renameCategory(cat) {
+    const name = await TP.ask({ title: 'Renombrar categoría', value: cat.name });
+    if (!name) return;
+    cat.name = name;
+    TP.saveState();
+    L.render();
+  }
+
+  async function deleteCategory(cat) {
+    const ok = await TP.confirm({ title: 'Eliminar la categoría «' + cat.name + '»', text: 'Sus guiones no se borran: pasan a «Sin categoría».' });
+    if (!ok) return;
+    TP.state.categories = TP.state.categories.filter((c) => c.id !== cat.id);
+    for (const m of Object.values(TP.state.scripts)) if (m.category === cat.id) m.category = null;
+    if (filter.view === 'cat:' + cat.id) filter.view = 'all';
+    TP.saveState();
+    L.render();
+  }
+
+  function moveCategory(cat, dir) {
+    const list = TP.state.categories;
+    const i = list.indexOf(cat),
+      j = i + dir;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    TP.saveState();
+    L.render();
+  }
+
+  function setCategory(file, id) {
+    TP.meta(file.path).category = id;
+    TP.saveState();
+    L.render();
+  }
+
+  function toggleDone(file) {
+    const m = TP.meta(file.path);
+    m.done = !m.done;
+    m.doneAt = m.done ? Date.now() : null;
+    TP.saveState();
+    L.render();
+    TP.toast(m.done ? '«' + file.name + '» marcado como completado.' : '«' + file.name + '» vuelve a pendientes.');
+  }
+
+  function toggleTag(file, tag) {
+    const m = TP.meta(file.path);
+    m.tags = m.tags || [];
+    if (m.tags.includes(tag)) m.tags = m.tags.filter((t) => t !== tag);
+    else m.tags.push(tag);
+    TP.saveState();
+    L.render();
+  }
+
+  async function newTag(file) {
+    const name = await TP.ask({ title: 'Nueva etiqueta', placeholder: 'Por ejemplo: urgente, grabar, promo…', ok: 'Añadir' });
+    if (!name) return;
+    const tag = name.replace(/^#/, '').trim();
+    if (tag && !(TP.meta(file.path).tags || []).includes(tag)) toggleTag(file, tag);
+  }
+
+  function scriptMenu(file, x, y) {
+    const m = metaOf(file);
+    const current = categoryOf(file);
+    TP.menu(x, y, [
+      { label: 'Abrir en el teleprompter', icon: 'play', onclick: () => TP.prompter.show(file) },
+      '-',
+      {
+        label: 'Mover a categoría',
+        icon: 'folder',
+        items: [
+          ...TP.state.categories.map((c) => ({ label: c.name, checked: current === c.id, onclick: () => setCategory(file, c.id) })),
+          TP.state.categories.length ? '-' : null,
+          { label: 'Sin categoría', checked: !current, onclick: () => setCategory(file, null) },
+          '-',
+          { label: 'Nueva categoría…', icon: 'plus', onclick: () => newCategory(file) },
+        ],
+      },
+      {
+        label: 'Etiquetas',
+        icon: 'tag',
+        items: [
+          ...allTags().map((t) => ({ label: t, checked: (m.tags || []).includes(t), onclick: () => toggleTag(file, t) })),
+          allTags().length ? '-' : null,
+          { label: 'Nueva etiqueta…', icon: 'plus', onclick: () => newTag(file) },
+        ],
+      },
+      { label: m.done ? 'Marcar como pendiente' : 'Marcar como completado', icon: m.done ? 'circle' : 'done', onclick: () => toggleDone(file) },
+      '-',
+      { label: 'Mostrar en el Finder', icon: 'finder', onclick: () => TP.native.call('file.reveal', { path: file.path }) },
+    ]);
+  }
+
+  // ---------- pieces ----------
+
+  function fmtDate(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    return d.toLocaleDateString('es-ES', sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function card(file) {
+    const m = metaOf(file);
+    const fmt = TP.FORMATS[TP.formatOf(file.ext)];
+    const folder = TP.state.folders.find((f) => f.path === file.folder);
+    const sub = [];
+    if (folder) {
+      const rel = file.dir.slice(folder.path.length).replace(/^\//, '');
+      sub.push(rel ? folder.name + ' › ' + rel.split('/').join(' › ') : folder.name);
+    }
+    if (m.seconds) sub.push('≈ ' + TP.fmtTime(m.seconds) + ' min');
+    if (file.mtime) sub.push(fmtDate(file.mtime));
+    const el = h(
+      'div.card' + (m.done ? '.is-done' : ''),
+      {
+        draggable: true,
+        title: file.path,
+        onclick: () => TP.prompter.show(file),
+        oncontextmenu: (e) => {
+          e.preventDefault();
+          scriptMenu(file, e.clientX, e.clientY);
+        },
+        ondragstart: (e) => {
+          e.dataTransfer.setData('text/teleprom-path', file.path);
+          e.dataTransfer.effectAllowed = 'move';
+          document.body.classList.add('dragging');
+        },
+        ondragend: () => document.body.classList.remove('dragging'),
+      },
+      h('div.fmt', { style: { '--c': fmt.color } }, file.ext.toUpperCase().slice(0, 4)),
+      h(
+        'div.card-body',
+        h('div.card-title', file.name),
+        h('div.card-sub', sub.join(' · ')),
+        (m.tags || []).length ? h('div.card-tags', m.tags.map((t) => h('span.tagpill', t))) : null
+      ),
+      h(
+        'button.card-btn.check',
+        {
+          title: m.done ? 'Marcar como pendiente' : 'Marcar como completado',
+          onclick: (e) => {
+            e.stopPropagation();
+            toggleDone(file);
+          },
+        },
+        icon(m.done ? 'done' : 'circle', 20)
+      ),
+      h(
+        'button.card-btn.more',
+        {
+          title: 'Más opciones',
+          onclick: (e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            scriptMenu(file, r.left - 180, r.bottom + 4);
+          },
+        },
+        icon('dots', 18)
+      )
+    );
+    return el;
+  }
+
+  function dropTarget(el, categoryId) {
+    el.addEventListener('dragover', (e) => {
+      if (![...e.dataTransfer.types].includes('text/teleprom-path')) return;
+      e.preventDefault();
+      el.classList.add('drop');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.classList.remove('drop');
+      const path = e.dataTransfer.getData('text/teleprom-path');
+      const file = L.files.find((f) => f.path === path);
+      if (file) setCategory(file, categoryId);
+    });
+    return el;
+  }
+
+  function section({ key, title, files, collapsed, onToggle, cat, empty }) {
+    const head = h(
+      'div.sec-head',
+      { onclick: onToggle },
+      h('span.chev' + (collapsed ? '' : '.open'), icon('chevron', 14)),
+      h('span.sec-name', title),
+      h('span.sec-count', files.length),
+      cat
+        ? h(
+            'span.sec-tools',
+            { onclick: (e) => e.stopPropagation() },
+            h('button', { title: 'Subir', disabled: TP.state.categories.indexOf(cat) === 0, onclick: () => moveCategory(cat, -1) }, icon('up', 15)),
+            h(
+              'button',
+              { title: 'Bajar', disabled: TP.state.categories.indexOf(cat) === TP.state.categories.length - 1, onclick: () => moveCategory(cat, 1) },
+              icon('down', 15)
+            ),
+            h(
+              'button',
+              {
+                title: 'Más opciones',
+                onclick: (e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  TP.menu(r.right - 190, r.bottom + 4, [
+                    { label: 'Renombrar', icon: 'edit', onclick: () => renameCategory(cat) },
+                    { label: 'Subir', icon: 'up', onclick: () => moveCategory(cat, -1) },
+                    { label: 'Bajar', icon: 'down', onclick: () => moveCategory(cat, 1) },
+                    '-',
+                    { label: 'Eliminar categoría', icon: 'trash', danger: true, onclick: () => deleteCategory(cat) },
+                  ]);
+                },
+              },
+              icon('dots', 16)
+            )
+          )
+        : null
+    );
+    const el = h('section.lsec', { 'data-key': key }, head);
+    if (!collapsed) el.append(files.length ? h('div.grid', files.map(card)) : h('div.sec-empty', empty || 'Vacía. Arrastra guiones aquí o usa el botón derecho › Mover a categoría.'));
+    if (cat !== undefined) dropTarget(el, cat ? cat.id : null);
+    return el;
+  }
+
+  function sideItem({ ic, label, count, active, onclick, oncontextmenu, cls, dim, title }) {
+    return h(
+      'div.side-item' + (active ? '.active' : '') + (dim ? '.dim' : '') + (cls ? '.' + cls : ''),
+      { onclick, oncontextmenu, title },
+      ic ? icon(ic, 17) : null,
+      h('span.side-label', label),
+      count !== undefined ? h('span.side-count', count) : null
+    );
+  }
+
+  // ---------- render ----------
+
+  L.render = function () {
+    const root = document.getElementById('library');
+    const keepFocus = document.activeElement && document.activeElement.classList.contains('search-input');
+    const caret = keepFocus ? document.activeElement.selectionStart : 0;
+    const scrollTop = (root.querySelector('.list') || {}).scrollTop || 0;
+    const sideScroll = (root.querySelector('.side-scroll') || {}).scrollTop || 0;
+
+    const all = L.files;
+    const visible = all.filter(matches);
+    const pending = visible.filter((f) => !metaOf(f).done);
+    const done = visible.filter((f) => metaOf(f).done);
+    const filtering = !!(filter.q || filter.format !== 'all' || filter.tags.size || filter.folder);
+
+    // ----- sidebar -----
+    const setView = (v) => {
+      filter.view = v;
+      L.render();
+    };
+    const side = h(
+      'aside.side',
+      h('div.side-top'),
+      h('div.brand', h('img', { src: 'icon.png', alt: '' }), h('span', 'TeleProm')),
+      h(
+        'div.side-scroll',
+        sideItem({ ic: 'all', label: 'Todos los guiones', count: all.filter((f) => !metaOf(f).done).length, active: filter.view === 'all', onclick: () => setView('all') }),
+        sideItem({ ic: 'done', label: 'Completados', count: all.filter((f) => metaOf(f).done).length, active: filter.view === 'done', onclick: () => setView('done') }),
+
+        h('div.side-head', h('span', 'Categorías'), h('button', { title: 'Nueva categoría', onclick: () => newCategory() }, icon('plus', 15))),
+        TP.state.categories.map((c) =>
+          dropTarget(
+            sideItem({
+              ic: 'folder',
+              label: c.name,
+              count: all.filter((f) => categoryOf(f) === c.id && !metaOf(f).done).length,
+              active: filter.view === 'cat:' + c.id,
+              onclick: () => setView(filter.view === 'cat:' + c.id ? 'all' : 'cat:' + c.id),
+              oncontextmenu: (e) => {
+                e.preventDefault();
+                TP.menu(e.clientX, e.clientY, [
+                  { label: 'Renombrar', icon: 'edit', onclick: () => renameCategory(c) },
+                  { label: 'Subir', icon: 'up', onclick: () => moveCategory(c, -1) },
+                  { label: 'Bajar', icon: 'down', onclick: () => moveCategory(c, 1) },
+                  '-',
+                  { label: 'Eliminar categoría', icon: 'trash', danger: true, onclick: () => deleteCategory(c) },
+                ]);
+              },
+            }),
+            c.id
+          )
+        ),
+        TP.state.categories.length ? null : h('div.side-hint', 'Crea categorías para ordenar tus guiones.'),
+
+        allTags().length ? h('div.side-head', h('span', 'Etiquetas')) : null,
+        allTags().map((t) =>
+          sideItem({
+            ic: 'tag',
+            label: t,
+            active: filter.tags.has(t),
+            onclick: () => {
+              filter.tags.has(t) ? filter.tags.delete(t) : filter.tags.add(t);
+              L.render();
+            },
+          })
+        ),
+
+        h('div.side-head', h('span', 'Carpetas'), h('button', { title: 'Añadir carpeta', onclick: L.addFolder }, icon('plus', 15))),
+        TP.state.folders.map((f) =>
+          sideItem({
+            ic: 'folder',
+            label: f.name,
+            title: f.path,
+            dim: L.missing.includes(f.path),
+            count: L.missing.includes(f.path) ? '—' : all.filter((x) => x.folder === f.path).length,
+            active: filter.folder === f.path,
+            onclick: () => {
+              filter.folder = filter.folder === f.path ? null : f.path;
+              L.render();
+            },
+            oncontextmenu: (e) => {
+              e.preventDefault();
+              TP.menu(e.clientX, e.clientY, [
+                { label: 'Mostrar en el Finder', icon: 'finder', onclick: () => TP.native.call('file.reveal', { path: f.path }) },
+                '-',
+                { label: 'Quitar de TeleProm', icon: 'trash', danger: true, onclick: () => removeFolder(f) },
+              ]);
+            },
+          })
+        ),
+        TP.state.folders.length ? null : h('div.side-hint', 'Añade la carpeta donde guardas los guiones.')
+      ),
+      h('div.side-foot', sideItem({ ic: 'gear', label: 'Ajustes', onclick: () => TP.settings.open() }))
+    );
+
+    // ----- main -----
+    const search = h('input.search-input', {
+      type: 'text',
+      placeholder: 'Buscar guiones',
+      value: filter.q,
+      spellcheck: false,
+      oninput: (e) => {
+        filter.q = e.target.value;
+        L.render();
+      },
+      onkeydown: (e) => {
+        if (e.key === 'Escape') {
+          filter.q = '';
+          e.target.blur();
+          L.render();
+        }
+      },
+    });
+
+    const title = filter.view === 'done' ? 'Completados' : filter.view.startsWith('cat:') ? (TP.state.categories.find((c) => 'cat:' + c.id === filter.view) || {}).name || 'Guiones' : 'Guiones';
+
+    const formats = Object.keys(TP.FORMATS).filter((k) => all.some((f) => TP.formatOf(f.ext) === k));
+    const chip = (id, label, n) =>
+      h(
+        'button.chip' + (filter.format === id ? '.on' : ''),
+        {
+          onclick: () => {
+            filter.format = id;
+            L.render();
+          },
+        },
+        label,
+        n !== undefined ? h('span.chip-n', n) : null
+      );
+    const chips = h(
+      'div.chips',
+      chip('all', 'Todos'),
+      formats.map((k) => chip(k, TP.FORMATS[k].label, all.filter((f) => TP.formatOf(f.ext) === k).length)),
+      [...filter.tags].map((t) =>
+        h(
+          'button.chip.tagchip.on',
+          {
+            onclick: () => {
+              filter.tags.delete(t);
+              L.render();
+            },
+          },
+          '#' + t,
+          h('span.chip-x', '×')
+        )
+      ),
+      filter.folder
+        ? h(
+            'button.chip.tagchip.on',
+            {
+              onclick: () => {
+                filter.folder = null;
+                L.render();
+              },
+            },
+            (TP.state.folders.find((f) => f.path === filter.folder) || {}).name || 'Carpeta',
+            h('span.chip-x', '×')
+          )
+        : null,
+      h('span.spacer'),
+      h('button.btn.ghost.small', { onclick: () => newCategory() }, icon('plus', 15), 'Nueva categoría')
+    );
+
+    let body;
+    if (!TP.state.folders.length) {
+      body = h(
+        'div.empty',
+        h('div.empty-art', icon('all', 44)),
+        h('h2', 'Aún no hay guiones'),
+        h('p', 'Añade la carpeta donde guardas tus guiones. TeleProm lee HTML, PDF, Word, RTF, Markdown y texto.'),
+        h('div.empty-actions', h('button.btn.primary', { onclick: L.addFolder }, icon('plus', 16), 'Añadir carpeta'), h('button.btn.outline', { onclick: () => TP.prompter.show(EXAMPLE) }, 'Probar con el guion de ejemplo'))
+      );
+    } else if (L.loading) {
+      body = h('div.empty', h('p', 'Leyendo carpetas…'));
+    } else if (!visible.length) {
+      body = h(
+        'div.empty',
+        h('div.empty-art', icon('search', 40)),
+        h('h2', all.length ? 'Ningún guion coincide' : 'Estas carpetas no tienen guiones'),
+        h('p', all.length ? 'Prueba con otra búsqueda o quita algún filtro.' : 'TeleProm lee HTML, PDF, Word, RTF, Markdown y texto.')
+      );
+    } else if (filter.view === 'done') {
+      body = done.length ? h('div.grid', done.map(card)) : h('div.empty', h('h2', 'Nada completado todavía'), h('p', 'Marca un guion como completado con el círculo de su derecha.'));
+    } else if (filter.view.startsWith('cat:')) {
+      const id = filter.view.slice(4);
+      const files = visible.filter((f) => categoryOf(f) === id);
+      body = files.length ? h('div.grid', files.map(card)) : h('div.empty', h('h2', 'Categoría vacía'), h('p', 'Arrastra guiones aquí o usa el botón derecho › Mover a categoría.'));
+      dropTarget(body, id);
+    } else {
+      const parts = [];
+      const cats = TP.state.categories;
+      for (const c of cats) {
+        const files = pending.filter((f) => categoryOf(f) === c.id);
+        if (!files.length && filtering) continue;
+        parts.push(
+          section({
+            key: c.id,
+            title: c.name,
+            files,
+            collapsed: c.collapsed && !filtering,
+            cat: c,
+            onToggle: () => {
+              c.collapsed = !c.collapsed;
+              TP.saveState();
+              L.render();
+            },
+          })
+        );
+      }
+      const loose = pending.filter((f) => !categoryOf(f));
+      if (cats.length) {
+        if (loose.length || !filtering)
+          parts.push(
+            section({
+              key: 'none',
+              title: 'Sin categoría',
+              files: loose,
+              collapsed: TP.state.ui.uncategorizedCollapsed && !filtering,
+              cat: null,
+              empty: 'Todos los guiones pendientes tienen categoría.',
+              onToggle: () => {
+                TP.state.ui.uncategorizedCollapsed = !TP.state.ui.uncategorizedCollapsed;
+                TP.saveState();
+                L.render();
+              },
+            })
+          );
+      } else if (loose.length) {
+        parts.push(h('div.grid', loose.map(card)));
+      }
+      if (done.length)
+        parts.push(
+          section({
+            key: 'done',
+            title: 'Completados',
+            files: done,
+            collapsed: TP.state.ui.doneCollapsed && !filtering,
+            onToggle: () => {
+              TP.state.ui.doneCollapsed = !TP.state.ui.doneCollapsed;
+              TP.saveState();
+              L.render();
+            },
+          })
+        );
+      body = parts;
+    }
+
+    const main = h(
+      'main.main',
+      h(
+        'header.top',
+        h('h1', title),
+        h('span.spacer'),
+        h('label.search', icon('search', 17), search),
+        h('button.btn.primary', { onclick: L.addFolder }, icon('plus', 16), 'Añadir carpeta'),
+        h('button.iconbtn', { title: 'Ajustes', onclick: () => TP.settings.open() }, icon('dots', 20))
+      ),
+      TP.state.folders.length ? chips : null,
+      h('div.list', body)
+    );
+
+    root.replaceChildren(side, main);
+    root.querySelector('.list').scrollTop = scrollTop;
+    root.querySelector('.side-scroll').scrollTop = sideScroll;
+    if (keepFocus) {
+      const input = root.querySelector('.search-input');
+      input.focus();
+      input.setSelectionRange(caret, caret);
+    }
+  };
+
+  // ---------- events ----------
+
+  document.addEventListener('keydown', (e) => {
+    if (TP.prompter.open) return;
+    if ((e.metaKey && e.key === 'f') || (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName))) {
+      const input = document.querySelector('.search-input');
+      if (input) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      }
+    }
+  });
+
+  TP.native.on('app-active', () => {
+    if (!TP.prompter.open && Date.now() - lastScan > 4000) L.refresh(true);
+  });
+  TP.native.on('menu', (m) => {
+    if (m.action === 'add-folder') {
+      if (TP.prompter.open) TP.prompter.close();
+      L.addFolder();
+    }
+    if (m.action === 'refresh' && !TP.prompter.open) L.refresh();
+    if (m.action === 'settings') TP.settings.open();
+  });
+})();
