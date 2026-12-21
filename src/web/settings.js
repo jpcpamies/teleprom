@@ -1,0 +1,328 @@
+// TeleProm web app · settings window (the three dots): defaults of the prompter,
+// voice and metronome, folders, skills to write scripts, and about.
+(function () {
+  const TP = window.TP;
+  const { h, icon } = TP;
+
+  const St = (TP.settings = {});
+  let tab = 'prompter';
+  let back = null;
+  let skills = null;
+  let info = null;
+
+  const TABS = [
+    { id: 'prompter', label: 'Teleprompter', icon: 'karaoke' },
+    { id: 'voice', label: 'Voz y metrónomo', icon: 'mic' },
+    { id: 'folders', label: 'Carpetas', icon: 'folder' },
+    { id: 'skills', label: 'Skills', icon: 'download' },
+    { id: 'about', label: 'Acerca de', icon: 'circle' },
+  ];
+
+  function change(key, value) {
+    TP.state.settings[key] = value;
+    delete TP.session[key]; // a default set here wins over what was changed live
+    TP.saveState();
+    TP.prompter.settingsChanged();
+    draw();
+  }
+
+  // ---------- controls ----------
+
+  const row = (label, hint, control) => h('div.set-row', h('div.set-text', h('div.set-label', label), hint ? h('div.set-hint', hint) : null), h('div.set-control', control));
+
+  const seg = (key, items) =>
+    h(
+      'div.seg',
+      items.map((it) => h('button' + (TP.state.settings[key] === it.id ? '.on' : ''), { onclick: () => change(key, it.id) }, it.icon ? icon(it.icon, 15) : null, it.label))
+    );
+
+  const toggle = (key) => h('button.switch' + (TP.state.settings[key] ? '.on' : ''), { onclick: () => change(key, !TP.state.settings[key]), role: 'switch' }, h('i'));
+
+  const slider = (key, { min, max, step, fmt }) => {
+    const value = h('span.set-value', fmt(TP.state.settings[key]));
+    const input = h('input.range', {
+      type: 'range',
+      min,
+      max,
+      step,
+      value: TP.state.settings[key],
+      oninput: (e) => {
+        const v = Number(e.target.value);
+        TP.state.settings[key] = v;
+        delete TP.session[key];
+        value.textContent = fmt(v);
+        e.target.style.setProperty('--fill', ((v - min) / (max - min)) * 100 + '%');
+        TP.saveState();
+        TP.prompter.settingsChanged();
+      },
+    });
+    input.style.setProperty('--fill', ((TP.state.settings[key] - min) / (max - min)) * 100 + '%');
+    return h('div.set-slider', input, value);
+  };
+
+  const select = (key, options) =>
+    h(
+      'select.select',
+      { onchange: (e) => change(key, isNaN(Number(e.target.value)) || e.target.value === '' ? e.target.value : Number(e.target.value)) },
+      options.map((o) => h('option', { value: o.id, selected: String(TP.state.settings[key]) === String(o.id) }, o.label))
+    );
+
+  // ---------- tabs ----------
+
+  function prompterTab() {
+    const s = TP.state.settings;
+    return [
+      h('h2', 'Teleprompter'),
+      h('p.set-intro', 'Así se abre cada guion. Dentro del teleprompter puedes cambiarlo todo en vivo desde la barra inferior, sin tocar estos valores.'),
+      h('h4', 'Movimiento'),
+      row('Qué mueve el texto', 'Voz: avanza cuando hablas. Karaoke: la app te marca el ritmo. Fija: avanza solo, a velocidad constante.', seg('mode', TP.MODES)),
+      row('Marcar las palabras al leer', 'Las palabras cambian de color conforme las pronuncias (voz) o conforme toca decirlas (karaoke).', toggle('highlight')),
+      row('Ritmo del karaoke', 'Palabras por minuto. En modo voz es el ritmo objetivo: la app te avisa si corres.', slider('ppm', { min: 60, max: 260, step: 1, fmt: (v) => v + ' ppm' })),
+      row('Velocidad fija', 'Líneas por minuto cuando el texto avanza solo.', slider('lpm', { min: 1, max: 120, step: 0.1, fmt: (v) => v.toFixed(1).replace('.', ',') + ' líneas/min' })),
+      row('Cuenta atrás al empezar', null, select('countdown', [{ id: 0, label: 'Sin cuenta atrás' }, { id: 3, label: '3 segundos' }, { id: 5, label: '5 segundos' }, { id: 10, label: '10 segundos' }])),
+      h('h4', 'Aspecto'),
+      row(
+        'Color',
+        'Tres modos pensados para leer a distancia.',
+        h(
+          'div.theme-cards',
+          TP.THEMES.map((t) =>
+            h(
+              'button.theme-card' + (s.theme === t.id ? '.on' : ''),
+              { onclick: () => change('theme', t.id) },
+              h('span.theme-sample', { 'data-theme': t.id }, h('b', 'Aa'), h('i', '▲'), h('u', '▼')),
+              h('span', t.label)
+            )
+          )
+        )
+      ),
+      row('Línea de lectura', 'A qué altura de la pantalla pasa el texto que toca leer.', seg('linePos', [{ id: 'top', label: 'Arriba', icon: 'lineTop' }, { id: 'middle', label: 'En medio', icon: 'lineMid' }, { id: 'bottom', label: 'Abajo', icon: 'lineBot' }])),
+      row('Tamaño del texto', 'Los saltos de línea del guion no cambian: solo se ve más grande o más pequeño.', slider('zoom', { min: 50, max: 250, step: 5, fmt: (v) => v + ' %' })),
+      row('Flechas, pausas y emociones', 'Muestra las marcas de musicalidad del guion.', toggle('marks')),
+      row('Melodía', 'Las palabras suben y bajan dentro de la línea, como la voz.', toggle('melody')),
+      row('Espejo', 'Voltea el texto para leerlo reflejado en el cristal del teleprompter.', toggle('mirror')),
+      h('div.set-foot', h('button.btn.outline.small', { onclick: () => {
+        TP.state.settings = { ...TP.DEFAULT_SETTINGS, locale: s.locale };
+        TP.session = {};
+        TP.saveState();
+        TP.prompter.settingsChanged();
+        draw();
+      } }, 'Restablecer los valores de fábrica')),
+    ];
+  }
+
+  function voiceTab() {
+    return [
+      h('h2', 'Voz y metrónomo'),
+      h('h4', 'Voz'),
+      row('Idioma en el que lees', 'El reconocimiento de voz necesita saber en qué idioma está el guion.', select('locale', [
+        { id: 'es-ES', label: 'Español' },
+        { id: 'ca-ES', label: 'Català' },
+        { id: 'en-US', label: 'English' },
+        { id: 'fr-FR', label: 'Français' },
+        { id: 'pt-PT', label: 'Português' },
+        { id: 'it-IT', label: 'Italiano' },
+        { id: 'de-DE', label: 'Deutsch' },
+      ])),
+      h('p.set-note', 'La primera vez que uses el modo Voz, macOS te pedirá permiso para el micrófono y para el reconocimiento de voz. Si improvisas, el texto espera; cuando vuelves al guion, te encuentra y sigue.'),
+      h('h4', 'Metrónomo'),
+      row('Metrónomo visual', 'Un pulso en la esquina inferior derecha para no dispararte al hablar.', toggle('metronome')),
+      row('Pulsos por minuto', null, slider('bpm', { min: 30, max: 180, step: 1, fmt: (v) => v + ' bpm' })),
+      row('Sonido', 'Un clic en cada pulso. Úsalo para ensayar, no para grabar.', toggle('metroSound')),
+    ];
+  }
+
+  function foldersTab() {
+    return [
+      h('h2', 'Carpetas'),
+      h('p.set-intro', 'TeleProm muestra los guiones de estas carpetas y de sus subcarpetas. No mueve ni modifica ningún archivo: las categorías, las etiquetas y los completados se guardan aparte.'),
+      TP.state.folders.length
+        ? h(
+            'div.folder-list',
+            TP.state.folders.map((f) =>
+              h(
+                'div.folder-row',
+                icon('folder', 18),
+                h('div.folder-text', h('div.folder-name', f.name), h('div.folder-path', f.path)),
+                h('button.iconbtn', { title: 'Mostrar en el Finder', onclick: () => TP.native.call('file.reveal', { path: f.path }) }, icon('finder', 17)),
+                h(
+                  'button.iconbtn',
+                  {
+                    title: 'Quitar de TeleProm',
+                    onclick: () => {
+                      TP.state.folders = TP.state.folders.filter((x) => x.path !== f.path);
+                      TP.saveState();
+                      TP.library.refresh();
+                      draw();
+                    },
+                  },
+                  icon('trash', 17)
+                )
+              )
+            )
+          )
+        : h('p.set-note', 'Todavía no has añadido ninguna carpeta.'),
+      h(
+        'div.set-foot',
+        h(
+          'button.btn.primary',
+          {
+            onclick: async () => {
+              await TP.library.addFolder();
+              draw();
+            },
+          },
+          icon('plus', 16),
+          'Añadir carpeta'
+        )
+      ),
+    ];
+  }
+
+  function skillsTab() {
+    if (!skills) {
+      TP.native.call('skills.list').then((list) => {
+        skills = list || [];
+        if (tab === 'skills') draw();
+      });
+      return [h('h2', 'Skills'), h('p.set-note', 'Cargando…')];
+    }
+    return [
+      h('h2', 'Skills para crear guiones'),
+      h(
+        'p.set-intro',
+        'Un skill es un archivo de instrucciones para tu asistente de IA (Claude y otros). Con él, el asistente convierte cualquier texto en un guion con musicalidad listo para TeleProm, sin cambiar ni una palabra.'
+      ),
+      skills.map((s) =>
+        h(
+          'div.skill',
+          h('div.skill-head', h('div.fmt', { style: { '--c': '#7C5CF6' } }, 'SKILL'), h('div', h('div.skill-name', s.name), h('div.skill-files', (s.files || []).join(' · ')))),
+          h('p.skill-desc', s.description),
+          h(
+            'div.skill-actions',
+            h(
+              'button.btn.primary.small',
+              {
+                onclick: async () => {
+                  try {
+                    const path = await TP.native.call('skills.save', { id: s.id });
+                    if (path) TP.toast('Skill guardado en ' + path);
+                  } catch (e) {
+                    TP.toast('No se ha podido guardar: ' + (e.message || e));
+                  }
+                },
+              },
+              icon('download', 15),
+              'Descargar…'
+            ),
+            h(
+              'button.btn.outline.small',
+              {
+                onclick: async () => {
+                  try {
+                    await navigator.clipboard.writeText(s.content);
+                    TP.toast('Instrucciones copiadas. Pégalas en tu asistente.');
+                  } catch (e) {
+                    TP.toast('No se ha podido copiar.');
+                  }
+                },
+              },
+              'Copiar instrucciones'
+            )
+          )
+        )
+      ),
+      h('p.set-note', 'Cómo usarlo: descarga la carpeta del skill y añádela a los skills de tu asistente (en Claude: Ajustes › Capacidades › Skills, o la carpeta ~/.claude/skills). Después dile «ponle musicalidad a este guion» y guarda el HTML que te devuelva en una de tus carpetas de guiones.'),
+    ];
+  }
+
+  function aboutTab() {
+    if (!info) {
+      TP.native.call('app.info').then((i) => {
+        info = i || {};
+        if (tab === 'about') draw();
+      });
+    }
+    const keys = [
+      ['Espacio', 'Reproducir o pausar'],
+      ['↑ ↓', 'Más rápido o más lento (con ⇧, de diez en diez)'],
+      ['← →', 'Línea anterior o siguiente'],
+      ['+ −', 'Texto más grande o más pequeño'],
+      ['1 2 3', 'Voz, karaoke, velocidad fija'],
+      ['H', 'Marcar o no las palabras'],
+      ['M', 'Espejo'],
+      ['F', 'Pantalla completa'],
+      ['R', 'Volver al principio'],
+      ['Esc', 'Volver a la biblioteca'],
+    ];
+    return [
+      h('div.about', h('img', { src: 'icon.png', alt: '' }), h('div', h('h2', 'TeleProm'), h('div.set-hint', 'Versión ' + ((info && info.version) || '…')))),
+      h('p.set-intro', 'Un teleprompter que funciona como un karaoke: el guion es una partitura (la voz sube, baja, se apoya y respira) y el texto avanza con tu voz, a un ritmo marcado o solo.'),
+      h('p.set-note', 'Idea de Jordi Querol y Jordi Pàmies. La técnica de musicalidad de los guiones es de Jordi Querol.'),
+      h('h4', 'Atajos en el teleprompter'),
+      h('div.keys', keys.map(([k, d]) => h('div.key-row', h('kbd', k), h('span', d)))),
+      h('h4', 'Tus datos'),
+      h('p.set-note', 'Carpetas, categorías, etiquetas, completados y ajustes se guardan en un único archivo de tu Mac:'),
+      h('div.path-row', h('code', (info && info.statePath) || '…'), info && info.statePath ? h('button.btn.outline.small', { onclick: () => TP.native.call('file.reveal', { path: info.statePath }) }, 'Mostrar') : null),
+    ];
+  }
+
+  // ---------- window ----------
+
+  function draw() {
+    if (!back) return;
+    const body = { prompter: prompterTab, voice: voiceTab, folders: foldersTab, skills: skillsTab, about: aboutTab }[tab]();
+    const pane = back.querySelector('.set-pane');
+    const scroll = pane ? pane.scrollTop : 0;
+    back.replaceChildren(
+      h(
+        'div.settings',
+        h(
+          'nav.set-nav',
+          h('button.iconbtn.set-close', { onclick: St.close, title: 'Cerrar' }, icon('close', 18)),
+          TABS.map((t) =>
+            h(
+              'button.set-tab' + (tab === t.id ? '.on' : ''),
+              {
+                onclick: () => {
+                  tab = t.id;
+                  draw();
+                  back.querySelector('.set-pane').scrollTop = 0;
+                },
+              },
+              icon(t.icon, 17),
+              t.label
+            )
+          )
+        ),
+        h('div.set-pane', body)
+      )
+    );
+    back.querySelector('.set-pane').scrollTop = scroll;
+  }
+
+  St.open = function (which) {
+    if (which) tab = which;
+    if (back) return draw();
+    back = h('div.backdrop.settings-back', { onmousedown: (e) => e.target === back && St.close() });
+    document.getElementById('overlays').append(back);
+    draw();
+  };
+
+  St.close = function () {
+    if (back) back.remove();
+    back = null;
+    if (!TP.prompter.open) TP.library.render();
+  };
+
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (back && e.key === 'Escape' && !document.querySelector('#overlays .dialog')) {
+        e.stopPropagation();
+        St.close();
+      }
+    },
+    true
+  );
+})();
