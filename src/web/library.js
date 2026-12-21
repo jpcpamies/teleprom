@@ -35,7 +35,7 @@
     if (L.loading) L.render();
     try {
       const res = await TP.native.call('library.scan', { folders });
-      L.files = res.files || [];
+      L.files = withoutAdaptedOriginals(res.files || []);
       L.missing = (res.missing || []).filter((p) => own.includes(p));
       L.blocked = (res.blocked || []).filter((p) => own.includes(p));
     } catch (e) {
@@ -46,7 +46,78 @@
     L.loading = false;
     L.files.sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' }));
     L.render();
+    probe();
   };
+
+  // ---------- adapted versions ----------
+
+  /**
+   * A script adapted with Claude is shown once: its adapted version takes the original's place,
+   * and opening the original opens that version. If the adapted file goes away, the original
+   * comes back as it was.
+   */
+  function withoutAdaptedOriginals(files) {
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    let linked = false;
+    // 0.1.4 saved the adapted version next to its original as «Nombre - TeleProm.html».
+    for (const f of files) {
+      const m = /^(.*) - TeleProm(?: \d+)?$/.exec(f.name);
+      if (!m || f.ext !== 'html') continue;
+      const original = files.find((o) => o !== f && o.dir === f.dir && o.name === m[1]);
+      if (!original) continue;
+      const om = TP.state.scripts[original.path];
+      if (om && om.adapted && byPath.has(om.adapted)) continue;
+      TP.meta(original.path).adapted = f.path;
+      TP.meta(f.path).source = original.path;
+      linked = true;
+    }
+    if (linked) TP.saveState();
+    return files.filter((f) => {
+      const adapted = (TP.state.scripts[f.path] || {}).adapted;
+      return !(adapted && adapted !== f.path && byPath.has(adapted));
+    });
+  }
+
+  /** The adapted version of a script, when it has one in the library. */
+  L.adaptedOf = function (file) {
+    const adapted = !file.builtin && (TP.state.scripts[file.path] || {}).adapted;
+    return (adapted && L.files.find((f) => f.path === adapted)) || null;
+  };
+
+  // Whether a script carries the musicality marks is known once it has been read. The library
+  // reads the ones it does not know yet in the background (again when a file changes), so the
+  // mark shows on every card, also on HTML scripts made outside the app. PDFs are left out:
+  // they are slow to read and never come marked.
+  let probing = false;
+  async function probe() {
+    if (probing) return;
+    probing = true;
+    let found = false,
+      read = 0;
+    try {
+      for (const file of L.files.slice()) {
+        if (file.builtin || TP.formatOf(file.ext) === 'pdf' || file.size > 4000000) continue;
+        const known = TP.state.scripts[file.path];
+        if (known && known.probed === file.mtime) continue;
+        let marked = null;
+        try {
+          marked = !!TP.parseScript(await TP.native.call('script.read', { path: file.path }), file.name).marked;
+        } catch (e) {
+          // unreadable now: tried again next time
+        }
+        if (marked === null) continue;
+        const meta = TP.meta(file.path);
+        if (marked && !meta.marked) found = true;
+        meta.marked = marked;
+        meta.probed = file.mtime;
+        read++;
+      }
+    } finally {
+      probing = false;
+    }
+    if (read) TP.saveState();
+    if (found) L.render();
+  }
 
   L.addFolder = async function () {
     const picked = await TP.native.call('folder.pick');
@@ -67,10 +138,10 @@
   }
 
   const isOwnText = (file) => !!L.textsPath && file.folder === L.textsPath && !TP.state.folders.some((f) => f.path === L.textsPath);
-  const folderName = (path) => {
+  const folderName = (L.folderName = (path) => {
     const folder = TP.state.folders.find((f) => f.path === path);
     return folder ? folder.name : path === L.textsPath ? 'Mis textos' : null;
-  };
+  });
 
   /** «+» › Nuevo texto: paste or type a script; it is kept as a text file of the app. */
   L.newText = function () {
@@ -166,7 +237,9 @@
 
   function matches(file) {
     const m = metaOf(file);
-    if (filter.format !== 'all' && TP.formatOf(file.ext) !== filter.format) return false;
+    if (filter.format === 'mus') {
+      if (!m.marked) return false;
+    } else if (filter.format !== 'all' && TP.formatOf(file.ext) !== filter.format) return false;
     if (filter.folder && file.folder !== filter.folder) return false;
     for (const t of filter.tags) if (!(m.tags || []).includes(t)) return false;
     if (filter.q) {
@@ -329,9 +402,16 @@
       h('div.fmt', { style: { '--c': fmt.color } }, file.ext.toUpperCase().slice(0, 4)),
       h(
         'div.card-body',
-        h('div.card-title', file.name),
+        // An adaptation made by 0.1.4 is called «Nombre - TeleProm»: shown by its own name.
+        h('div.card-title', m.source ? file.name.replace(/ - TeleProm(?: \d+)?$/, '') : file.name),
         h('div.card-sub', job ? busyText(job) : sub.join(' · ')),
-        (m.tags || []).length ? h('div.card-tags', m.tags.map((t) => h('span.tagpill', t))) : null
+        m.marked || (m.tags || []).length
+          ? h(
+              'div.card-tags',
+              m.marked ? h('span.muspill', { title: 'Adaptado para musicalidad: emoción por secciones, flechas de voz, pausas y palabras apoyadas' }, icon('melody', 12), 'Musicalidad') : null,
+              (m.tags || []).map((t) => h('span.tagpill', t))
+            )
+          : null
       ),
       job
         ? h(
@@ -593,6 +673,7 @@
       'div.chips',
       chip('all', 'Todos'),
       formats.map((k) => chip(k, TP.FORMATS[k].label, all.filter((f) => TP.formatOf(f.ext) === k).length)),
+      all.some((f) => metaOf(f).marked) ? chip('mus', 'Musicalidad', all.filter((f) => metaOf(f).marked).length) : null,
       [...filter.tags].map((t) =>
         h(
           'button.chip.tagchip.on',

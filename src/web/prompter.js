@@ -60,6 +60,8 @@
   // ---------- open / close ----------
 
   P.show = async function (file) {
+    // A script adapted with Claude opens in its adapted version.
+    file = (TP.library.adaptedOf && TP.library.adaptedOf(file)) || file;
     let raw;
     try {
       raw = await TP.native.call('script.read', { path: file.path });
@@ -93,6 +95,7 @@
       meta.words = model.wordCount;
       meta.seconds = Math.round(total);
       meta.marked = !!model.marked; // the library offers to adapt the ones that are not
+      if (file.mtime) meta.probed = file.mtime;
       meta.opened = Date.now();
       TP.saveState();
     }

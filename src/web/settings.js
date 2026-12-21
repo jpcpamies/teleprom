@@ -229,7 +229,7 @@
       h('h2', 'Claude'),
       h(
         'p.set-intro',
-        'Claude adapta un guion sin marcas de un toque: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan, sin cambiar ni una palabra. La versión adaptada se guarda como un archivo nuevo junto al original, que no se toca.'
+        'Claude adapta un guion sin marcas de un toque: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan, sin cambiar ni una palabra. La versión adaptada se guarda como un archivo nuevo en la carpeta «Adaptados con Claude», dentro de tu carpeta de guiones; el original no se toca. Desde entonces, la biblioteca muestra solo la versión adaptada, con la marca «Musicalidad».'
       ),
       row('Conexión', 'TeleProm usa el Claude Code de este Mac, con tu cuenta de Claude.', h('div.perm-box', state, action || (claude ? h('button.btn.outline.small', { onclick: () => { checkClaude(); draw(); } }, 'Comprobar') : null))),
       h('p.set-note', 'Cómo se usa: abre un guion sin marcas y pulsa «Adaptar», o en la biblioteca usa el botón derecho › Adaptar con Claude. Para adaptar un texto suelto, añádelo antes con el botón «+».'),

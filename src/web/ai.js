@@ -273,6 +273,7 @@
   /** Whether the library offers to adapt this script without having read it. */
   AI.offers = function (file) {
     if (file.builtin) return false;
+    if (TP.library.adaptedOf(file)) return false;
     const marked = (TP.state.scripts[file.path] || {}).marked;
     if (marked === true) return false;
     if (marked === false) return true;
@@ -327,7 +328,7 @@
     if (!outcome.error) {
       try {
         const ext = file.ext ? '.' + file.ext : '';
-        saved = await TP.native.call('script.saveAdapted', { source: file.path, html: render(outcome.sections, model.title, file.name + ext) });
+        saved = await TP.native.call('script.saveAdapted', { source: file.path, folder: destFor(file), html: render(outcome.sections, model.title, file.name + ext) });
       } catch (e) {
         outcome = { error: 'save', detail: e.message || String(e) };
       }
@@ -339,26 +340,43 @@
       return null;
     }
 
-    // The adapted copy sits where the original does: same category, same tags.
-    const from = TP.state.scripts[file.path] || {};
+    // The adapted copy takes the original's place in the library: same category, same tags,
+    // and opening the original opens it from now on.
+    const from = TP.meta(file.path);
+    from.adapted = saved.path;
     const meta = TP.meta(saved.path);
     meta.marked = true;
+    meta.probed = saved.mtime;
+    meta.source = file.path;
     meta.category = from.category || null;
     meta.tags = (from.tags || []).slice();
     TP.saveState();
     await TP.library.refresh(true);
     changed();
     const fresh = TP.library.files.find((f) => f.path === saved.path) || saved;
-    const beside = saved.dir === file.dir;
+    const where = '«' + (TP.library.folderName(saved.folder) || 'Mis textos') + ' › Adaptados con Claude»';
     const P = TP.prompter;
     if (!P.open || (P.path() === file.path && !P.busy())) {
       await P.show(fresh);
-      TP.toast(beside ? 'Guion adaptado. Guardado junto al original como «' + saved.name + '».' : 'Guion adaptado. Guardado en «Mis textos» como «' + saved.name + '».', 4200);
+      TP.toast('Guion adaptado. Guardado en ' + where + '.', 4200);
     } else {
-      TP.toast('«' + file.name + '» ya está adaptado: lo tienes en la biblioteca como «' + saved.name + '».', 4200);
+      TP.toast('«' + file.name + '» ya está adaptado: guardado en ' + where + '.', 4200);
     }
     return fresh;
   };
+
+  /**
+   * The folder of scripts the adapted version goes into: the one that holds the original or,
+   * for a text of the app, the first folder the user added. Null: with the app's own texts.
+   */
+  function destFor(file) {
+    const own = TP.state.folders.map((f) => f.path);
+    const blocked = TP.library.blocked || [];
+    const missing = TP.library.missing || [];
+    const usable = own.filter((p) => !blocked.includes(p) && !missing.includes(p));
+    if (usable.includes(file.folder)) return file.folder;
+    return usable[0] || null;
+  }
 
   // ---------- what went wrong, in the user's words ----------
 

@@ -221,22 +221,38 @@ func saveText(title: String, text: String) throws -> [String: Any] {
     return fileEntry(url, folder: textsDir.path)
 }
 
-/// Saves the adapted version of a script as a new HTML next to it. The original is never
-/// touched and an existing file is never replaced. When there is no folder to write to
-/// (the bundled example, a folder macOS keeps read-only), it goes with the app's own texts.
-func saveAdapted(source: String, html: String) throws -> [String: Any] {
+/// Where the adapted versions go, inside a folder of scripts: one place for all of them.
+let adaptedFolderName = "Adaptados con Claude"
+
+/// Saves the adapted version of a script as a new HTML in «Adaptados con Claude», inside the
+/// folder of scripts the app was given (`into`): the original is never touched and an existing
+/// file is never replaced. When that folder cannot be written (none given, gone, or kept
+/// read-only by macOS), it goes with the app's own texts.
+func saveAdapted(source: String, html: String, into dest: String?) throws -> [String: Any] {
     let original = URL(fileURLWithPath: source)
-    var dir = textsDir
     var name = "Guion"
-    if !source.hasPrefix("builtin:"), source.hasPrefix("/"), fm.fileExists(atPath: source), scriptExtensions.contains(original.pathExtension.lowercased()) {
+    if !source.hasPrefix("builtin:"), source.hasPrefix("/"), scriptExtensions.contains(original.pathExtension.lowercased()) {
         name = original.deletingPathExtension().lastPathComponent
-        let folder = original.deletingLastPathComponent()
-        if fm.isWritableFile(atPath: folder.path) { dir = folder }
     }
-    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = freeURL(in: dir, name: safeFileName(name + " - TeleProm", fallback: "Guion - TeleProm"), ext: "html")
-    try html.write(to: url, atomically: true, encoding: .utf8)
-    return fileEntry(url, folder: dir.path)
+    var roots: [URL] = []
+    var isDir: ObjCBool = false
+    if let dest = dest, dest.hasPrefix("/"), fm.fileExists(atPath: dest, isDirectory: &isDir), isDir.boolValue, fm.isWritableFile(atPath: dest) {
+        roots.append(URL(fileURLWithPath: dest))
+    }
+    roots.append(textsDir)
+    var lastError: Error?
+    for root in roots {
+        do {
+            let dir = root.appendingPathComponent(adaptedFolderName)
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = freeURL(in: dir, name: safeFileName(name, fallback: "Guion"), ext: "html")
+            try html.write(to: url, atomically: true, encoding: .utf8)
+            return fileEntry(url, folder: root.path)
+        } catch {
+            lastError = error
+        }
+    }
+    throw lastError ?? NSError(domain: "TeleProm", code: 2, userInfo: [NSLocalizedDescriptionKey: "No se ha podido guardar."])
 }
 
 /// Only the app's own texts can be sent to the Trash from the app.
@@ -846,7 +862,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "script.saveAdapted":
             guard let html = body["html"] as? String, !html.isEmpty, html.utf8.count < 5_000_000 else { replyHandler(nil, "missing html"); return }
-            do { replyHandler(try saveAdapted(source: body["source"] as? String ?? "", html: html), nil) }
+            do { replyHandler(try saveAdapted(source: body["source"] as? String ?? "", html: html, into: body["folder"] as? String), nil) }
             catch { replyHandler(nil, error.localizedDescription) }
 
         case "claude.status":

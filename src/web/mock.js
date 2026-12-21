@@ -25,7 +25,8 @@
     const all = texts();
     let path = dir + '/' + name + '.' + ext;
     for (let n = 2; all[path]; n++) path = dir + '/' + name + ' ' + n + '.' + ext;
-    const file = { path, name: path.slice(dir.length + 1, -ext.length - 1), ext, folder: dir, dir, mtime: Date.now(), size: content.length };
+    const folder = dir.startsWith(TEXTS) ? TEXTS : dir;
+    const file = { path, name: path.slice(dir.length + 1, -ext.length - 1), ext, folder, dir, mtime: Date.now(), size: content.length };
     all[path] = { file, content };
     localStorage.setItem(TEXTS_KEY, JSON.stringify(all));
     return file;
@@ -102,9 +103,10 @@
         case 'text.save':
           return keep(TEXTS, args.title || 'Texto', 'txt', args.text);
         case 'script.saveAdapted': {
-          const name = (args.source.split('/').pop() || 'Guion').replace(/\.[^.]+$/, '') + ' - TeleProm';
+          const name = (args.source.split('/').pop() || 'Guion').replace(/\.[^.]+$/, '');
           // The demo folder is not a real one: adapted copies go with the app's texts.
-          return keep(TEXTS, name, 'html', args.html);
+          const file = keep(TEXTS + '/Adaptados con Claude', name, 'html', args.html);
+          return { ...file, folder: TEXTS };
         }
         case 'text.trash': {
           const all = texts();
