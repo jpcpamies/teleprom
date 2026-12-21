@@ -87,7 +87,7 @@ El modo **Voz** pide acceso al micrófono y al reconocimiento de voz la primera 
 
 ## Requisitos
 
-- macOS 13 Ventura o posterior.
+- macOS 11.3 Big Sur o posterior.
 - Mac con Apple silicon o Intel.
 
 ## Instalación

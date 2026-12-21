@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.1.1 — 2026-12-21
+
+- Compatible desde macOS 11.3 Big Sur (antes pedía macOS 13).
+
 ## 0.1.0 — 2026-12-21
 
 Primera versión.

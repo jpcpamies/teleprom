@@ -8,7 +8,9 @@ cd "$(dirname "$0")/.."
 APP="build/TeleProm.app"
 rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -swift-version 5 -O src/main.swift -o "$APP/Contents/MacOS/TeleProm"
+# Same macOS floor as the release build, so an API newer than it fails here too.
+MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" src/Info.plist)
+swiftc -swift-version 5 -O -target "$(uname -m)-apple-macos$MIN_OS" src/main.swift -o "$APP/Contents/MacOS/TeleProm"
 cp src/Info.plist "$APP/Contents/"
 
 # The whole interface is a local web app shown in a WKWebView; the skills are
