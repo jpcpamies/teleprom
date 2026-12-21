@@ -1,0 +1,48 @@
+#!/bin/bash
+# Development build: compiles TeleProm.app for this Mac and installs it in /Applications.
+# For a downloadable build, use scripts/release.sh.
+# Usage: scripts/build.sh [--no-install]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP="build/TeleProm.app"
+rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+swiftc -swift-version 5 -O src/main.swift -o "$APP/Contents/MacOS/TeleProm"
+cp src/Info.plist "$APP/Contents/"
+
+# The whole interface is a local web app shown in a WKWebView; the skills are
+# the downloadable instructions for writing scripts with an AI assistant.
+cp -R src/web "$APP/Contents/Resources/web"
+cp -R src/skills "$APP/Contents/Resources/skills"
+find "$APP" -name .DS_Store -delete
+
+# Icon (Jordi's icon style: white tile, lilac→blue shape, glass details; see icon.swift)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir "$TMP/AppIcon.iconset"
+swiftc -swift-version 5 src/icon.swift -o "$TMP/icon"
+"$TMP/icon" "$TMP/AppIcon.iconset"
+iconutil -c icns "$TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+
+# Sign with the local self-signed identity (login keychain) so the signature's
+# designated requirement stays the same across rebuilds, and macOS keeps the
+# microphone and speech-recognition permissions. Falls back to ad hoc.
+IDENTITY="Jordi Local Code Signing"
+if security find-identity -p codesigning | grep -q "\"$IDENTITY\""; then
+  codesign --force --sign "$IDENTITY" "$APP"
+else
+  echo "warning: '$IDENTITY' not found, signing ad-hoc" >&2
+  codesign --force --sign - "$APP"
+fi
+codesign --verify --strict "$APP"
+
+if [ "${1:-}" = "--no-install" ]; then
+  echo "Built: $APP"
+  exit 0
+fi
+rm -rf "/Applications/TeleProm.app"
+cp -R "$APP" /Applications/
+touch "/Applications/TeleProm.app"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/TeleProm.app"
+echo "Installed: /Applications/TeleProm.app"
