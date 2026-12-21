@@ -539,7 +539,9 @@
         'speech-denied': 'TeleProm no tiene permiso para reconocer la voz. Actívalo en Ajustes del Sistema › Privacidad y seguridad › Reconocimiento de voz.',
         'mic-denied': 'TeleProm no tiene permiso para usar el micrófono. Actívalo en Ajustes del Sistema › Privacidad y seguridad › Micrófono.',
       }[res && res.error];
-      TP.toast(why || 'No se puede escuchar: ' + ((res && res.error) || 'error desconocido'), 6000);
+      const kind = { 'speech-denied': 'speech', 'mic-denied': 'mic' }[res && res.error];
+      if (kind) TP.onboarding.open(kind);
+      else TP.toast(why || 'No se puede escuchar: ' + ((res && res.error) || 'error desconocido'), 6000);
       return false;
     }
     listening = true;

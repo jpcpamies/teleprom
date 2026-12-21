@@ -17,4 +17,6 @@
   TP.library.render();
   await TP.library.refresh();
   document.body.classList.add('ready');
+  // First launch: the short guide through the macOS permissions and the scripts folder.
+  if (!TP.state.ui.onboarded) TP.onboarding.open();
 })();

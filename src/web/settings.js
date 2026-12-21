@@ -111,6 +111,20 @@
     ];
   }
 
+  /** Both permissions with their live state, and the guide that walks through them. */
+  function permissions() {
+    const pill = (name) => h('span.ob-pill', { title: name }, h('i'), '…');
+    const mic = pill('Micrófono'),
+      speech = pill('Reconocimiento de voz');
+    TP.onboarding.status().then((p) => {
+      for (const [el, name, state] of [[mic, 'Micrófono', p.mic], [speech, 'Voz', p.speech]]) {
+        el.className = 'ob-pill ' + state;
+        el.lastChild.textContent = name + ': ' + TP.onboarding.label(state).toLowerCase();
+      }
+    });
+    return h('div.perm-box', mic, speech, h('button.btn.outline.small', { onclick: () => { TP.settings.close(); TP.onboarding.open('mic'); } }, 'Revisar'));
+  }
+
   function voiceTab() {
     return [
       h('h2', 'Voz y metrónomo'),
@@ -124,7 +138,8 @@
         { id: 'it-IT', label: 'Italiano' },
         { id: 'de-DE', label: 'Deutsch' },
       ])),
-      h('p.set-note', 'La primera vez que uses el modo Voz, macOS te pedirá permiso para el micrófono y para el reconocimiento de voz. Si improvisas, el texto espera; cuando vuelves al guion, te encuentra y sigue.'),
+      row('Permisos de macOS', 'Los necesita el modo Voz.', permissions()),
+      h('p.set-note', 'Si improvisas, el texto espera; cuando vuelves al guion, te encuentra y sigue.'),
       h('h4', 'Metrónomo'),
       row('Metrónomo visual', 'Un pulso en la esquina inferior derecha para no dispararte al hablar.', toggle('metronome')),
       row('Pulsos por minuto', null, slider('bpm', { min: 30, max: 180, step: 1, fmt: (v) => v + ' bpm' })),

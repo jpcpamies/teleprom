@@ -324,6 +324,107 @@ kbd { min-width: 54px; padding: 2px 8px; border-radius: 7px; border: 1px solid #
 .d-themes button { width: 28px; height: 28px; border-radius: 50%; font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
 .d-themes button.on { box-shadow: 0 0 0 2px #1e1d24, 0 0 0 4px #a996ff; }
 
+/* ---------- first-run guide and permissions ----------
+   No flex `gap` here (see the `.nfg` block): spacing is margins, so one set of rules
+   serves every WebKit the app runs on. */
+
+.ob-back { z-index: 90; background: rgba(0, 0, 0, 0.38); }
+.ob { position: relative; width: 820px; max-width: calc(100vw - 60px); height: 500px; max-height: calc(100vh - 60px); display: flex; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: var(--shadow); animation: pop 0.18s ease-out; }
+.ob-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 34px 36px 22px; }
+.ob-step { display: flex; align-items: center; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); }
+.ob-step .ob-pill { margin-left: 10px; }
+.ob-main h2 { margin: 10px 0 12px; font-size: 25px; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; }
+.ob-body { flex: 1; min-height: 0; overflow-y: auto; }
+.ob-text { margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; color: #3c3c43; }
+.ob-text.warn { color: #9a4a00; }
+.ob-note { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.ob-how { margin: 4px 0 0; padding: 0; list-style: none; counter-reset: ob; }
+.ob-how li { position: relative; margin: 0 0 9px; padding-left: 32px; font-size: 14px; line-height: 1.45; counter-increment: ob; }
+.ob-how li::before { content: counter(ob); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: #4a3bd6; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.ob-modes { margin: 6px 0 0; padding: 0; list-style: none; }
+.ob-modes li { display: flex; align-items: flex-start; margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: #3c3c43; }
+.ob-modes .ic { margin: 2px 10px 0 0; color: var(--accent); }
+.ob-actions { display: flex; align-items: center; margin-top: 16px; }
+.ob-actions .btn + .btn { margin-left: 8px; }
+.ob-actions .btn:disabled { opacity: 0.6; }
+.ob-foot { display: flex; align-items: center; justify-content: space-between; height: 30px; margin-top: 18px; }
+.ob-prev { display: inline-flex; align-items: center; color: var(--muted); font-size: 13px; padding: 4px 8px 4px 2px; border-radius: 8px; }
+.ob-prev:hover { background: var(--hover); color: var(--text); }
+.ob-prev .ic { margin-right: 3px; }
+.ob-dots { display: flex; }
+.ob-dots i { width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #dcdce0; }
+.ob-dots i.on { width: 20px; border-radius: 4px; background: var(--accent); }
+.ob-x { position: absolute; top: 12px; right: 12px; color: #6e6e73; }
+.ob-x:hover { background: rgba(255, 255, 255, 0.6); }
+
+.ob-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px 0 8px; border-radius: 999px; background: #f0f0f2; color: #55555c; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.ob-pill i { width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #a1a1a6; }
+.ob-pill.granted { background: #e7f6ee; color: #14804a; }
+.ob-pill.granted i { background: #1f9d63; }
+.ob-pill.denied, .ob-pill.restricted { background: #fff1e3; color: #9a4a00; }
+.ob-pill.denied i, .ob-pill.restricted i { background: #f08a24; }
+
+.ob-art { width: 348px; flex: none; display: grid; place-items: center; padding: 26px; background: linear-gradient(155deg, #f3f0ff 0%, #e7edff 100%); }
+.ob-app { display: block; }
+.ob-ring { display: block; position: absolute; top: -7px; right: -7px; bottom: -7px; left: -7px; border-radius: inherit; border: 2px solid var(--accent); opacity: 0.85; pointer-events: none; animation: ob-ring 1.5s ease-out infinite; }
+@keyframes ob-ring { 0% { transform: scale(0.92); opacity: 0.95; } 70% { transform: scale(1.12); opacity: 0; } 100% { transform: scale(1.12); opacity: 0; } }
+
+.ob-alert { width: 232px; padding: 20px 16px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 14px 34px rgba(60, 50, 140, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.05); text-align: center; }
+.ob-alert .ob-app { margin: 0 auto 10px; }
+.ob-alert-t { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.ob-alert-s { margin-top: 5px; font-size: 11.5px; line-height: 1.35; color: #55555c; }
+.ob-alert-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.ob-ab { position: relative; height: 28px; border-radius: 7px; background: #e9e9ec; font-size: 12.5px; font-weight: 500; display: grid; place-items: center; }
+.ob-ab.hot { background: var(--accent); color: #fff; }
+
+.ob-win { width: 282px; border-radius: 13px; background: #fff; box-shadow: 0 14px 34px rgba(60, 50, 140, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05); overflow: hidden; }
+.ob-win-bar { display: flex; align-items: center; height: 34px; padding: 0 12px; background: #f6f6f7; border-bottom: 1px solid #ececee; font-size: 11.5px; font-weight: 600; color: #55555c; }
+.ob-win-bar i { width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: #d6d6da; }
+.ob-win-bar span { margin-left: 8px; }
+.ob-win-h { padding: 12px 14px 4px; font-size: 15px; font-weight: 700; }
+.ob-win-h b { margin-right: 7px; color: var(--faint); font-weight: 500; }
+.ob-list { margin: 8px 12px 14px; border-radius: 10px; border: 1px solid #ececee; }
+.ob-row { display: flex; align-items: center; height: 42px; padding: 0 12px; border-top: 1px solid #f0f0f2; }
+.ob-row:first-child { border-top: 0; }
+.ob-row.hot { background: #faf9ff; }
+.ob-row .ob-app { margin-right: 9px; }
+.ob-name { flex: 1; font-size: 13px; font-weight: 600; }
+.ob-ph-ic { width: 22px; height: 22px; margin-right: 9px; border-radius: 6px; background: #ececef; }
+.ob-ph { height: 8px; margin-right: auto; border-radius: 4px; background: #ececef; }
+.ob-fold { display: grid; margin-right: 9px; color: #7d8dc9; }
+.ob-pick { position: relative; padding: 4px 10px; border-radius: 999px; background: #0d0d0d; color: #fff; font-size: 11.5px; font-weight: 600; }
+
+/* The switch of macOS 13 and later; on the row to change it shows the move to make. */
+.ob-sw { position: relative; width: 34px; height: 20px; flex: none; border-radius: 10px; background: #d9d9de; }
+.ob-sw i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
+.ob-sw.on { background: #34c759; }
+.ob-sw.on i { transform: translateX(14px); }
+.ob-sw.demo { animation: ob-sw-bg 2.6s ease-in-out infinite; }
+.ob-sw.demo i { animation: ob-sw-knob 2.6s ease-in-out infinite; }
+@keyframes ob-sw-bg { 0%, 35% { background: #d9d9de; } 50%, 90% { background: #34c759; } 100% { background: #d9d9de; } }
+@keyframes ob-sw-knob { 0%, 35% { transform: translateX(0); } 50%, 90% { transform: translateX(14px); } 100% { transform: translateX(0); } }
+/* The checkbox of macOS 12 and earlier. */
+.ob-ck { position: relative; width: 16px; height: 16px; flex: none; margin-right: 10px; border-radius: 4px; border: 1px solid #c3c3c9; background: #fff; }
+.ob-ck.on { border-color: #2f7bf6; background: #2f7bf6; }
+.ob-ck.on::after, .ob-ck.demo::after { content: ''; position: absolute; left: 4.5px; top: 1.5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ob-ck.demo { animation: ob-ck 2.6s ease-in-out infinite; }
+@keyframes ob-ck { 0%, 35% { border-color: #c3c3c9; background: #fff; } 50%, 90% { border-color: #2f7bf6; background: #2f7bf6; } 100% { border-color: #c3c3c9; background: #fff; } }
+
+.ob-ok { text-align: center; font-size: 15px; font-weight: 600; color: #14804a; }
+.ob-ok-c { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; background: #fff; color: #1f9d63; display: grid; place-items: center; box-shadow: 0 12px 30px rgba(31, 157, 99, 0.22); }
+.ob-hello { display: flex; flex-direction: column; align-items: center; }
+.ob-lines { width: 252px; margin-top: 24px; padding: 14px 16px; border-radius: 14px; background: #101014; color: #fff; font-size: 15px; font-weight: 600; line-height: 1.55; }
+.ob-ln.past { color: #6b6880; }
+.ob-ln.now span { color: #c9b8ff; }
+.ob-ln b { color: #8eb8ff; }
+
+.perm-box { display: flex; align-items: center; }
+.perm-box .ob-pill { margin-right: 8px; }
+.notice { display: flex; align-items: center; margin: 0 40px 12px; padding: 10px 12px 10px 14px; border-radius: 12px; background: #fff6ea; color: #7a3c00; font-size: 13.5px; }
+.notice span { flex: 1; margin-right: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .ob-ring, .ob-sw.demo, .ob-sw.demo i, .ob-ck.demo { animation: none; } }
+
 /* ===== Older WebKit: no `gap` between flex items (macOS 10.15 to 11.2) =====
    core.js adds `nfg` to <html> there. Every flex `gap` above is repeated here as
    margins, so the layout is the same to the pixel. Keep the two in step. */

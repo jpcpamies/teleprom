@@ -19,6 +19,8 @@
 
   TP.mock = {
     speechOn: false,
+    /** macOS permissions as the guide sees them: 'undetermined' | 'granted' | 'denied' | 'restricted'. */
+    perms: { mic: 'undetermined', speech: 'undetermined' },
     /** Pretend the microphone heard this text (voice mode tests). */
     say(text) {
       if (this.speechOn) TP.native.emit({ type: 'speech', seg: 1, text, final: false });
@@ -41,7 +43,7 @@
               files.push({ path: folder + '/' + file, name: file.slice(0, dot), ext: file.slice(dot + 1), folder, dir: folder, mtime: Date.now() - i * 86400000, size: 1000 });
             });
           }
-          return { files, missing: args.folders.filter((f) => f !== DEMO) };
+          return { files, missing: args.folders.filter((f) => f !== DEMO), blocked: [] };
         }
         case 'script.read': {
           const url = args.path.startsWith('builtin:') ? 'builtin/' + args.path.slice(8) : '../../samples/' + args.path.split('/').pop();
@@ -65,7 +67,12 @@
           this.speechOn = false;
           return true;
         case 'app.info':
-          return { version: 'dev', statePath: 'localStorage › ' + KEY };
+          return { version: 'dev', statePath: 'localStorage › ' + KEY, osMajor: this.osMajor || 15 };
+        case 'permissions.status':
+          return { ...this.perms };
+        case 'permissions.request':
+          this.perms[args.kind] = 'granted';
+          return { ...this.perms };
         case 'window.fullscreen':
           if (document.fullscreenElement) document.exitFullscreen();
           else document.documentElement.requestFullscreen().catch(() => {});

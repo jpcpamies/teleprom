@@ -4,7 +4,7 @@
   const TP = window.TP;
   const { h, icon } = TP;
 
-  const L = (TP.library = { files: [], missing: [], loading: false });
+  const L = (TP.library = { files: [], missing: [], blocked: [], loading: false });
   const filter = { q: '', format: 'all', view: 'all', tags: new Set(), folder: null };
   const EXAMPLE = { path: 'builtin:bienvenida.html', name: 'Bienvenida a TeleProm', ext: 'html', builtin: true, folder: '', dir: '' };
   L.EXAMPLE = EXAMPLE;
@@ -17,6 +17,7 @@
     if (!folders.length) {
       L.files = [];
       L.missing = [];
+      L.blocked = [];
       L.render();
       return;
     }
@@ -26,6 +27,7 @@
       const res = await TP.native.call('library.scan', { folders });
       L.files = res.files || [];
       L.missing = res.missing || [];
+      L.blocked = res.blocked || [];
     } catch (e) {
       console.error(e);
       TP.toast('No se han podido leer las carpetas: ' + (e.message || e));
@@ -582,6 +584,13 @@
         h('button.iconbtn', { title: 'Ajustes', onclick: () => TP.settings.open() }, icon('dots', 20))
       ),
       TP.state.folders.length ? chips : null,
+      L.blocked.length
+        ? h(
+            'div.notice',
+            h('span', 'macOS no deja a TeleProm leer ' + (L.blocked.length === 1 ? 'la carpeta «' + L.blocked[0].split('/').pop() + '»' : L.blocked.length + ' de tus carpetas') + '. Actívalo en «Archivos y carpetas».'),
+            h('button.btn.outline.small', { onclick: () => TP.onboarding.openSettings('files') }, 'Abrir ajustes')
+          )
+        : null,
       h('div.list', body)
     );
 
