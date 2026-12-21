@@ -25,7 +25,7 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); }
 body { user-select: none; -webkit-user-select: none; cursor: default; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: default; }
-input, select { font: inherit; color: inherit; }
+input, select, textarea { font: inherit; color: inherit; }
 .hidden { display: none !important; }
 .spacer { flex: 1; }
 .ic { display: inline-flex; flex: none; }
@@ -36,6 +36,8 @@ input, select { font: inherit; color: inherit; }
 
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; font-weight: 500; white-space: nowrap; transition: background 0.12s, opacity 0.12s; }
 .btn.small { height: 32px; padding: 0 13px; font-size: 13.5px; }
+.btn.round { width: 36px; padding: 0; justify-content: center; }
+.btn:disabled { opacity: 0.35; pointer-events: none; }
 .btn.primary { background: #0d0d0d; color: #fff; }
 .btn.primary:hover { background: #2a2a2a; }
 .btn.outline { border: 1px solid #dedede; background: #fff; }
@@ -46,6 +48,7 @@ input, select { font: inherit; color: inherit; }
 .iconbtn:hover { background: var(--hover); }
 .field { width: 100%; height: 40px; padding: 0 14px; border: 1px solid #dcdcdc; border-radius: 12px; outline: none; background: #fff; user-select: text; -webkit-user-select: text; }
 .field:focus { border-color: #b9b0ff; box-shadow: 0 0 0 3px var(--accent-soft); }
+.field.area { display: block; height: 260px; max-height: calc(100vh - 300px); min-height: 90px; margin-top: 10px; padding: 12px 14px; line-height: 1.5; resize: none; }
 
 /* ---------- library layout ---------- */
 
@@ -138,7 +141,9 @@ body.dragging .card { cursor: grabbing; }
 @keyframes pop { from { opacity: 0; transform: scale(0.97) translateY(6px); } }
 .dialog h3 { margin: 0 0 14px; font-size: 17px; font-weight: 600; }
 .dialog-text { margin: -6px 0 6px; color: var(--muted); line-height: 1.45; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dialog.wide { width: 600px; max-width: calc(100vw - 60px); }
+.dialog-hint { flex: 1; min-width: 0; color: var(--faint); font-size: 12.5px; line-height: 1.35; }
 
 .menu-shield { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 70; }
 .menu { position: absolute; z-index: 71; min-width: 210px; max-width: 320px; max-height: 70vh; overflow-y: auto; padding: 6px; border-radius: 14px; background: #fff; border: 1px solid rgba(0, 0, 0, 0.07); box-shadow: var(--shadow); animation: pop 0.1s ease-out; }

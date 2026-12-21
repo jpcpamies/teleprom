@@ -5,7 +5,8 @@
 // - window, menus and full screen;
 // - the bridge the web app calls (`webkit.messageHandlers.native.postMessage({cmd, …})`):
 //   the library file (JSON in Application Support), folder picking and scanning,
-//   reading scripts (HTML, text, Markdown, PDF, Word, RTF), saving the bundled skills;
+//   reading scripts (HTML, text, Markdown, PDF, Word, RTF), saving the bundled skills,
+//   the texts typed or pasted into the app;
 // - speech recognition (Speech framework), streamed to the web app so the text
 //   advances with the voice.
 //
@@ -36,6 +37,10 @@ let supportDir: URL = {
 
 /// The library: folders, categories, tags, completed marks and settings. One small JSON file.
 let stateURL: URL = argument("--state").map { URL(fileURLWithPath: $0) } ?? supportDir.appendingPathComponent("library.json")
+
+/// Texts added with the "+" of the library: plain .txt files next to the library file
+/// (so a `--state` run keeps its own). Created the first time one is saved.
+let textsDir = stateURL.deletingLastPathComponent().appendingPathComponent("Textos")
 
 let webDir = Bundle.main.resourceURL!.appendingPathComponent("web")
 let skillsDir = Bundle.main.resourceURL!.appendingPathComponent("skills")
@@ -131,6 +136,20 @@ func readScript(path: String) throws -> [String: Any] {
     }
 }
 
+/// One script as the library lists it.
+func fileEntry(_ url: URL, folder: String) -> [String: Any] {
+    let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+    return [
+        "path": url.path,
+        "name": url.deletingPathExtension().lastPathComponent,
+        "ext": url.pathExtension.lowercased(),
+        "folder": folder,
+        "dir": url.deletingLastPathComponent().path,
+        "mtime": (values?.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000,
+        "size": values?.fileSize ?? 0,
+    ]
+}
+
 /// Every script inside the given folders (recursive, hidden files skipped).
 func scanFolders(_ folders: [String]) -> [[String: Any]] {
     var found: [[String: Any]] = []
@@ -145,15 +164,7 @@ func scanFolders(_ folders: [String]) -> [[String: Any]] {
             guard scriptExtensions.contains(ext), !url.lastPathComponent.hasPrefix("~$") else { continue }
             guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
             guard seen.insert(url.path).inserted else { continue }
-            found.append([
-                "path": url.path,
-                "name": url.deletingPathExtension().lastPathComponent,
-                "ext": ext,
-                "folder": folder,
-                "dir": url.deletingLastPathComponent().path,
-                "mtime": (values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000,
-                "size": values.fileSize ?? 0,
-            ])
+            found.append(fileEntry(url, folder: folder))
             if found.count >= 5000 { return found }
         }
     }
@@ -164,6 +175,42 @@ func scanFolders(_ folders: [String]) -> [[String: Any]] {
 /// Downloads or an external disk was refused): they look empty unless the user is told.
 func blockedFolders(_ folders: [String]) -> [String] {
     folders.filter { fm.fileExists(atPath: $0) && (try? fm.contentsOfDirectory(atPath: $0)) == nil }
+}
+
+// MARK: - Writing (new files only: nothing the user has is ever changed)
+
+/// A title as a file name: no path separators, no leading dot, not too long.
+func safeFileName(_ title: String, fallback: String) -> String {
+    var name = title.components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.newlines).union(.controlCharacters)).joined(separator: " ")
+    name = name.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+    while name.hasPrefix(".") { name.removeFirst() }
+    if name.count > 80 { name = String(name.prefix(80)).trimmingCharacters(in: .whitespaces) }
+    return name.isEmpty ? fallback : name
+}
+
+/// A name nothing has yet in that folder: "Name.ext", "Name 2.ext", "Name 3.ext"…
+func freeURL(in dir: URL, name: String, ext: String) -> URL {
+    var url = dir.appendingPathComponent("\(name).\(ext)")
+    var n = 2
+    while fm.fileExists(atPath: url.path) {
+        url = dir.appendingPathComponent("\(name) \(n).\(ext)")
+        n += 1
+    }
+    return url
+}
+
+/// Saves a text typed or pasted into the app as a .txt of its own.
+func saveText(title: String, text: String) throws -> [String: Any] {
+    try fm.createDirectory(at: textsDir, withIntermediateDirectories: true)
+    let url = freeURL(in: textsDir, name: safeFileName(title, fallback: "Texto"), ext: "txt")
+    try text.write(to: url, atomically: true, encoding: .utf8)
+    return fileEntry(url, folder: textsDir.path)
+}
+
+/// Only the app's own texts can be sent to the Trash from the app.
+func isOwnText(_ path: String) -> Bool {
+    let file = URL(fileURLWithPath: path).standardizedFileURL.path
+    return file.hasPrefix(textsDir.standardizedFileURL.path + "/")
 }
 
 // MARK: - Permissions (what the voice mode needs)
@@ -452,6 +499,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             replyHandler(true, nil)
 
+        case "text.save":
+            guard let text = body["text"] as? String, !text.isEmpty, text.utf8.count < 5_000_000 else { replyHandler(nil, "missing text"); return }
+            do { replyHandler(try saveText(title: body["title"] as? String ?? "", text: text), nil) }
+            catch { replyHandler(nil, error.localizedDescription) }
+
+        case "text.trash":
+            guard let path = body["path"] as? String, isOwnText(path) else { replyHandler(nil, "not a text of the app"); return }
+            do { try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil); replyHandler(true, nil) }
+            catch { replyHandler(nil, error.localizedDescription) }
+
         case "skills.list":
             replyHandler(listSkills(), nil)
 
@@ -513,7 +570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "app.info":
             let info = Bundle.main.infoDictionary ?? [:]
-            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path,
+            replyHandler(["version": info["CFBundleShortVersionString"] as? String ?? "", "statePath": stateURL.path, "textsPath": textsDir.path,
                           "osMajor": ProcessInfo.processInfo.operatingSystemVersion.majorVersion], nil)
 
         case "clipboard.copy":
@@ -586,6 +643,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Salir de TeleProm", #selector(NSApplication.terminate(_:)), "q"),
         ])
         add("Archivo", [
+            item("Nuevo texto…", #selector(newText), "n"),
             item("Añadir carpeta de guiones…", #selector(addFolder), "o"),
             item("Actualizar biblioteca", #selector(refreshLibrary), "r"),
             .separator(),
@@ -611,6 +669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     @objc private func openSettings() { send(["type": "menu", "action": "settings"]) }
+    @objc private func newText() { send(["type": "menu", "action": "new-text"]) }
     @objc private func addFolder() { send(["type": "menu", "action": "add-folder"]) }
     @objc private func refreshLibrary() { send(["type": "menu", "action": "refresh"]) }
 

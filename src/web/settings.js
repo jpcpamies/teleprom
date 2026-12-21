@@ -151,7 +151,7 @@
   function foldersTab() {
     return [
       h('h2', 'Carpetas'),
-      h('p.set-intro', 'TeleProm muestra los guiones de estas carpetas y de sus subcarpetas. No mueve ni modifica ningún archivo: las categorías, las etiquetas y los completados se guardan aparte.'),
+      h('p.set-intro', 'TeleProm muestra los guiones de estas carpetas y de sus subcarpetas. No mueve ni modifica ningún archivo: las categorías, las etiquetas y los completados se guardan aparte. Los textos que pegas con «+» se guardan en «Mis textos», dentro de la app.'),
       TP.state.folders.length
         ? h(
             'div.folder-list',

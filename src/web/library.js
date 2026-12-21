@@ -1,5 +1,6 @@
-// TeleProm web app · library: the home screen. Folders of scripts, search, format chips,
-// categories (collapsible, reorderable), tags and the "completed" mark.
+// TeleProm web app · library: the home screen. Folders of scripts, texts typed or pasted
+// into the app, search, format chips, categories (collapsible, reorderable), tags and the
+// "completed" mark.
 (function () {
   const TP = window.TP;
   const { h, icon } = TP;
@@ -13,7 +14,16 @@
   // ---------- data ----------
 
   L.refresh = async function (quiet) {
-    const folders = TP.state.folders.map((f) => f.path);
+    // Texts added with «+» live in a folder of the app, scanned like one more folder.
+    if (L.textsPath === undefined) {
+      try {
+        L.textsPath = ((await TP.native.call('app.info')) || {}).textsPath || null;
+      } catch (e) {
+        L.textsPath = null;
+      }
+    }
+    const own = TP.state.folders.map((f) => f.path);
+    const folders = L.textsPath && !own.includes(L.textsPath) ? own.concat(L.textsPath) : own;
     if (!folders.length) {
       L.files = [];
       L.missing = [];
@@ -21,13 +31,13 @@
       L.render();
       return;
     }
-    L.loading = !quiet;
-    if (!quiet) L.render();
+    L.loading = !quiet && own.length > 0;
+    if (L.loading) L.render();
     try {
       const res = await TP.native.call('library.scan', { folders });
       L.files = res.files || [];
-      L.missing = res.missing || [];
-      L.blocked = res.blocked || [];
+      L.missing = (res.missing || []).filter((p) => own.includes(p));
+      L.blocked = (res.blocked || []).filter((p) => own.includes(p));
     } catch (e) {
       console.error(e);
       TP.toast('No se han podido leer las carpetas: ' + (e.message || e));
@@ -54,6 +64,82 @@
     if (filter.folder === folder.path) filter.folder = null;
     TP.saveState();
     L.refresh();
+  }
+
+  const isOwnText = (file) => !!L.textsPath && file.folder === L.textsPath && !TP.state.folders.some((f) => f.path === L.textsPath);
+  const folderName = (path) => {
+    const folder = TP.state.folders.find((f) => f.path === path);
+    return folder ? folder.name : path === L.textsPath ? 'Mis textos' : null;
+  };
+
+  /** «+» › Nuevo texto: paste or type a script; it is kept as a text file of the app. */
+  L.newText = function () {
+    if (document.querySelector('#overlays .backdrop')) return;
+    const title = h('input.field', { type: 'text', placeholder: 'Título (opcional)', spellcheck: false });
+    const area = h('textarea.field.area', { placeholder: 'Pega o escribe aquí el texto del guion', spellcheck: false });
+    const add = h('button.btn.primary', { disabled: true }, 'Añadir');
+    const close = () => back.remove();
+    const submit = async () => {
+      const text = area.value.replace(/\r\n?/g, '\n').trim();
+      if (!text) return;
+      // Without a title, the first words of the text name it.
+      const first = text.split('\n')[0].replace(/^[#\s]+/, '').split(/\s+/).slice(0, 8).join(' ').replace(/[.,;:!?…]+$/, '');
+      add.disabled = true;
+      let file;
+      try {
+        file = await TP.native.call('text.save', { title: title.value.trim() || first, text: text + '\n' });
+      } catch (e) {
+        add.disabled = false;
+        TP.toast('No se ha podido guardar el texto: ' + (e.message || e));
+        return;
+      }
+      close();
+      await L.refresh(true);
+      TP.prompter.show(L.files.find((f) => f.path === file.path) || file);
+    };
+    add.addEventListener('click', submit);
+    area.addEventListener('input', () => (add.disabled = !area.value.trim()));
+    const back = h(
+      'div.backdrop',
+      { onmousedown: (e) => e.target === back && !area.value.trim() && close() },
+      h(
+        'div.dialog.wide',
+        h('h3', 'Nuevo texto'),
+        title,
+        area,
+        h('div.dialog-actions', h('span.dialog-hint', 'Se guarda en «Mis textos», dentro de la app.'), h('button.btn.ghost', { onclick: close }, 'Cancelar'), add)
+      )
+    );
+    back.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Enter' && e.metaKey) submit();
+      if (e.key === 'Enter' && e.target === title) area.focus();
+      e.stopPropagation();
+    });
+    document.getElementById('overlays').append(back);
+    area.focus();
+  };
+
+  async function trashText(file) {
+    const ok = await TP.confirm({ title: 'Mover «' + file.name + '» a la papelera', text: 'Es un texto guardado en TeleProm. Lo puedes recuperar desde la papelera del Mac.', ok: 'Mover a la papelera' });
+    if (!ok) return;
+    try {
+      await TP.native.call('text.trash', { path: file.path });
+    } catch (e) {
+      TP.toast('No se ha podido mover a la papelera: ' + (e.message || e));
+      return;
+    }
+    delete TP.state.scripts[file.path];
+    TP.saveState();
+    L.refresh(true);
+  }
+
+  function addMenu(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    TP.menu(r.right - 214, r.bottom + 6, [
+      { label: 'Nuevo texto…', icon: 'edit', onclick: L.newText },
+      { label: 'Añadir carpeta…', icon: 'folder', onclick: L.addFolder },
+    ]);
   }
 
   const metaOf = (file) => TP.state.scripts[file.path] || { category: null, tags: [], done: false };
@@ -182,6 +268,7 @@
       { label: m.done ? 'Marcar como pendiente' : 'Marcar como completado', icon: m.done ? 'circle' : 'done', onclick: () => toggleDone(file) },
       '-',
       { label: 'Mostrar en el Finder', icon: 'finder', onclick: () => TP.native.call('file.reveal', { path: file.path }) },
+      isOwnText(file) ? { label: 'Mover a la papelera', icon: 'trash', danger: true, onclick: () => trashText(file) } : null,
     ]);
   }
 
@@ -197,11 +284,11 @@
   function card(file) {
     const m = metaOf(file);
     const fmt = TP.FORMATS[TP.formatOf(file.ext)];
-    const folder = TP.state.folders.find((f) => f.path === file.folder);
+    const folder = folderName(file.folder);
     const sub = [];
     if (folder) {
-      const rel = file.dir.slice(folder.path.length).replace(/^\//, '');
-      sub.push(rel ? folder.name + ' › ' + rel.split('/').join(' › ') : folder.name);
+      const rel = file.dir.slice(file.folder.length).replace(/^\//, '');
+      sub.push(rel ? folder + ' › ' + rel.split('/').join(' › ') : folder);
     }
     if (m.seconds) sub.push('≈ ' + TP.fmtTime(m.seconds) + ' min');
     if (file.mtime) sub.push(fmtDate(file.mtime));
@@ -394,6 +481,23 @@
         ),
 
         h('div.side-head', h('span', 'Carpetas'), h('button', { title: 'Añadir carpeta', onclick: L.addFolder }, icon('plus', 15))),
+        all.some(isOwnText)
+          ? sideItem({
+              ic: 'text',
+              label: 'Mis textos',
+              title: 'Los textos que has pegado o escrito en TeleProm',
+              count: all.filter(isOwnText).length,
+              active: filter.folder === L.textsPath,
+              onclick: () => {
+                filter.folder = filter.folder === L.textsPath ? null : L.textsPath;
+                L.render();
+              },
+              oncontextmenu: (e) => {
+                e.preventDefault();
+                TP.menu(e.clientX, e.clientY, [{ label: 'Mostrar en el Finder', icon: 'finder', onclick: () => TP.native.call('file.reveal', { path: L.textsPath }) }]);
+              },
+            })
+          : null,
         TP.state.folders.map((f) =>
           sideItem({
             ic: 'folder',
@@ -481,7 +585,7 @@
                 L.render();
               },
             },
-            (TP.state.folders.find((f) => f.path === filter.folder) || {}).name || 'Carpeta',
+            folderName(filter.folder) || 'Carpeta',
             h('span.chip-x', '×')
           )
         : null,
@@ -490,13 +594,18 @@
     );
 
     let body;
-    if (!TP.state.folders.length) {
+    if (!TP.state.folders.length && !all.length) {
       body = h(
         'div.empty',
         h('div.empty-art', icon('all', 44)),
         h('h2', 'Aún no hay guiones'),
-        h('p', 'Añade la carpeta donde guardas tus guiones. TeleProm lee HTML, PDF, Word, RTF, Markdown y texto.'),
-        h('div.empty-actions', h('button.btn.primary', { onclick: L.addFolder }, icon('plus', 16), 'Añadir carpeta'), h('button.btn.outline', { onclick: () => TP.prompter.show(EXAMPLE) }, 'Probar con el guion de ejemplo'))
+        h('p', 'Añade la carpeta donde guardas tus guiones, o pega un texto. TeleProm lee HTML, PDF, Word, RTF, Markdown y texto.'),
+        h(
+          'div.empty-actions',
+          h('button.btn.primary', { onclick: L.addFolder }, icon('plus', 16), 'Añadir carpeta'),
+          h('button.btn.outline', { onclick: L.newText }, 'Pegar un texto'),
+          h('button.btn.outline', { onclick: () => TP.prompter.show(EXAMPLE) }, 'Probar con el guion de ejemplo')
+        )
       );
     } else if (L.loading) {
       body = h('div.empty', h('p', 'Leyendo carpetas…'));
@@ -580,10 +689,10 @@
         h('h1', title),
         h('span.spacer'),
         h('label.search', icon('search', 17), search),
-        h('button.btn.primary', { onclick: L.addFolder }, icon('plus', 16), 'Añadir carpeta'),
+        h('button.btn.primary.round', { title: 'Añadir un texto o una carpeta', onclick: addMenu }, icon('plus', 18)),
         h('button.iconbtn', { title: 'Ajustes', onclick: () => TP.settings.open() }, icon('dots', 20))
       ),
-      TP.state.folders.length ? chips : null,
+      TP.state.folders.length || all.length ? chips : null,
       L.blocked.length
         ? h(
             'div.notice',
@@ -625,6 +734,10 @@
     if (m.action === 'add-folder') {
       if (TP.prompter.open) TP.prompter.close();
       L.addFolder();
+    }
+    if (m.action === 'new-text') {
+      if (TP.prompter.open) TP.prompter.close();
+      L.newText();
     }
     if (m.action === 'refresh' && !TP.prompter.open) L.refresh();
     if (m.action === 'settings') TP.settings.open();
