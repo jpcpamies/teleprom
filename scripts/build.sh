@@ -5,7 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="build/TeleProm.app"
+# The staging folder ends in .noindex so Spotlight and Launchpad never list this copy
+# as a second TeleProm next to the one in /Applications.
+APP="build/stage.noindex/TeleProm.app"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # Same macOS floor as the release build, so an API newer than it fails here too.
@@ -46,5 +49,8 @@ fi
 rm -rf "/Applications/TeleProm.app"
 cp -R "$APP" /Applications/
 touch "/Applications/TeleProm.app"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/TeleProm.app"
+"$LSREGISTER" -f "/Applications/TeleProm.app"
+# Only the installed copy may stay known to macOS.
+"$LSREGISTER" -u "$PWD/$APP" >/dev/null 2>&1 || true
+rm -rf build/stage.noindex
 echo "Installed: /Applications/TeleProm.app"
