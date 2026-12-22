@@ -37,6 +37,7 @@
   const STATE_LABEL = { granted: 'Concedido', denied: 'Desactivado', undetermined: 'Pendiente', restricted: 'Bloqueado por el Mac' };
 
   let back = null,
+    win = null, // the window: made once, so its entrance does not replay on every step
     step = 0,
     perms = { mic: 'undetermined', speech: 'undetermined' },
     osMajor = 13,
@@ -51,7 +52,7 @@
   O.status = async function () {
     try {
       const res = await TP.native.call('permissions.status');
-      if (res && res.mic) perms = res;
+      if (res && res.mic) O.known = perms = res;
     } catch (e) {
       console.error(e);
     }
@@ -104,7 +105,7 @@
     draw();
     try {
       const res = await TP.native.call('permissions.request', { kind });
-      if (res && res.mic) perms = res;
+      if (res && res.mic) O.known = perms = res;
     } catch (e) {
       console.error(e);
     }
@@ -249,24 +250,22 @@
     if (!back) return;
     const id = STEPS[step];
     const s = id === 'welcome' ? welcomeStep() : id === 'folder' ? folderStep() : permissionStep(id);
-    back.replaceChildren(
+    if (!win || win.parentNode !== back) back.append((win = h('div.ob')));
+    win.replaceChildren(
       h(
-        'div.ob',
+        'div.ob-main',
+        h('div.ob-step', 'Paso ' + (step + 1) + ' de ' + STEPS.length, s.state ? pill(s.state) : null),
+        h('h2', s.title),
+        h('div.ob-body', s.body),
+        h('div.ob-actions', s.actions),
         h(
-          'div.ob-main',
-          h('div.ob-step', 'Paso ' + (step + 1) + ' de ' + STEPS.length, s.state ? pill(s.state) : null),
-          h('h2', s.title),
-          h('div.ob-body', s.body),
-          h('div.ob-actions', s.actions),
-          h(
-            'div.ob-foot',
-            step > 0 ? h('button.ob-prev', { onclick: () => go(-1) }, icon('back', 15), 'Atrás') : h('span'),
-            h('div.ob-dots', STEPS.map((_, i) => h('i' + (i === step ? '.on' : ''))))
-          )
-        ),
-        h('div.ob-art', s.art),
-        h('button.iconbtn.ob-x', { title: 'Cerrar', onclick: O.close }, icon('close', 18))
-      )
+          'div.ob-foot',
+          step > 0 ? h('button.ob-prev', { onclick: () => go(-1) }, icon('back', 15), 'Atrás') : h('span'),
+          h('div.ob-dots', STEPS.map((_, i) => h('i' + (i === step ? '.on' : ''))))
+        )
+      ),
+      h('div.ob-art', s.art),
+      h('button.iconbtn.ob-x', { title: 'Cerrar', onclick: O.close }, icon('close', 18))
     );
   }
 

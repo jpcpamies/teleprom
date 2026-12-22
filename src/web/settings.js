@@ -7,10 +7,15 @@
   const St = (TP.settings = {});
   let tab = 'prompter';
   let back = null;
+  let pane = null; // the right side of the window
+  let tabButtons = [];
+  let shown = null; // the section the pane has now
   let skills = null;
   let info = null;
   let claude = null; // {installed, loggedIn, plan} once checked
   let checking = false;
+  let stale = false; // checked again when the section is next shown
+  const logo = h('img', { src: 'icon.png', alt: '' }); // one element, so it is decoded once
 
   const TABS = [
     { id: 'prompter', label: 'Teleprompter', icon: 'karaoke' },
@@ -21,11 +26,15 @@
     { id: 'about', label: 'Acerca de', icon: 'circle' },
   ];
 
-  function change(key, value) {
+  function set(key, value) {
     TP.state.settings[key] = value;
     delete TP.session[key]; // a default set here wins over what was changed live
     TP.saveState();
     TP.prompter.settingsChanged();
+  }
+
+  function change(key, value) {
+    set(key, value);
     draw();
   }
 
@@ -39,7 +48,14 @@
       items.map((it) => h('button' + (TP.state.settings[key] === it.id ? '.on' : ''), { onclick: () => change(key, it.id) }, it.icon ? icon(it.icon, 15) : null, it.label))
     );
 
-  const toggle = (key) => h('button.switch' + (TP.state.settings[key] ? '.on' : ''), { onclick: () => change(key, !TP.state.settings[key]), role: 'switch' }, h('i'));
+  const toggle = (key) => h('button.switch' + (TP.state.settings[key] ? '.on' : ''), {
+      role: 'switch',
+      // Changed in place, so the knob slides.
+      onclick: (e) => {
+        set(key, !TP.state.settings[key]);
+        e.currentTarget.classList.toggle('on', !!TP.state.settings[key]);
+      },
+    }, h('i'));
 
   const slider = (key, { min, max, step, fmt }) => {
     const value = h('span.set-value', fmt(TP.state.settings[key]));
@@ -120,12 +136,14 @@
     const pill = (name) => h('span.ob-pill', { title: name }, h('i'), '…');
     const mic = pill('Micrófono'),
       speech = pill('Reconocimiento de voz');
-    TP.onboarding.status().then((p) => {
+    const paint = (p) => {
       for (const [el, name, state] of [[mic, 'Micrófono', p.mic], [speech, 'Voz', p.speech]]) {
         el.className = 'ob-pill ' + state;
         el.lastChild.textContent = name + ': ' + TP.onboarding.label(state).toLowerCase();
       }
-    });
+    };
+    if (TP.onboarding.known) paint(TP.onboarding.known);
+    TP.onboarding.status().then(paint);
     return h('div.perm-box', mic, speech, h('button.btn.outline.small', { onclick: () => { TP.settings.close(); TP.onboarding.open('mic'); } }, 'Revisar'));
   }
 
@@ -201,16 +219,24 @@
   function checkClaude() {
     if (checking) return;
     checking = true;
-    claude = null;
+    // What is known stays on screen; it is drawn again only if it has changed.
     TP.ai.status().then((s) => {
+      const same = JSON.stringify(s) === JSON.stringify(claude);
       checking = false;
+      stale = false;
       claude = s;
-      if (tab === 'claude') draw();
+      if (tab === 'claude' && !same) draw();
     });
   }
 
+  function recheckClaude() {
+    claude = null;
+    checkClaude();
+    draw();
+  }
+
   function claudeTab() {
-    if (!claude) checkClaude();
+    if (!claude || stale) checkClaude();
     const pill = (cls, text) => h('span.ob-pill' + (cls ? '.' + cls : ''), h('i'), text);
     let state, action;
     if (!claude) {
@@ -220,7 +246,7 @@
       action = h('button.btn.primary.small', { onclick: () => TP.native.call('url.open', { url: 'https://claude.com/claude-code' }) }, 'Cómo instalarlo');
     } else if (claude.loggedIn === false) {
       state = pill('denied', 'Sin sesión');
-      action = h('button.btn.primary.small', { onclick: async () => { await TP.ai.login(); checkClaude(); draw(); } }, 'Iniciar sesión');
+      action = h('button.btn.primary.small', { onclick: async () => { await TP.ai.login(); recheckClaude(); } }, 'Iniciar sesión');
     } else {
       const plan = claude.plan ? ' · plan ' + claude.plan.charAt(0).toUpperCase() + claude.plan.slice(1) : '';
       state = pill('granted', 'Conectado' + plan);
@@ -231,27 +257,36 @@
         'p.set-intro',
         'Claude adapta un guion sin marcas de un toque: decide la emoción de cada sección, dónde sube y baja la voz, las pausas y las palabras que se apoyan, sin cambiar ni una palabra. La versión adaptada se guarda como un archivo nuevo en la carpeta «Adaptados con Claude», dentro de tu carpeta de guiones; el original no se toca. Desde entonces, la biblioteca muestra solo la versión adaptada, con la marca «Musicalidad».'
       ),
-      row('Conexión', 'TeleProm usa el Claude Code de este Mac, con tu cuenta de Claude.', h('div.perm-box', state, action || (claude ? h('button.btn.outline.small', { onclick: () => { checkClaude(); draw(); } }, 'Comprobar') : null))),
+      row('Conexión', 'TeleProm usa el Claude Code de este Mac, con tu cuenta de Claude.', h('div.perm-box', state, action || h('button.btn.outline.small', { disabled: !claude, onclick: recheckClaude }, 'Comprobar'))),
       h('p.set-note', 'Cómo se usa: abre un guion sin marcas y pulsa «Adaptar», o en la biblioteca usa el botón derecho › Adaptar con Claude. Para adaptar un texto suelto, añádelo antes con el botón «+».'),
       h('p.set-note', 'TeleProm no pide ni guarda tu contraseña: la sesión la guarda Claude Code y el consumo cuenta en tu plan de Claude. A Claude solo se le envía el texto del guion que adaptas.'),
     ];
   }
 
+  function loadSkills() {
+    if (skills) return;
+    TP.native.call('skills.list').then((list) => {
+      skills = list || [];
+      if (tab === 'skills') draw();
+    });
+  }
+
+  function loadInfo() {
+    if (info) return;
+    TP.native.call('app.info').then((i) => {
+      info = i || {};
+      if (tab === 'about') draw();
+    });
+  }
+
   function skillsTab() {
-    if (!skills) {
-      TP.native.call('skills.list').then((list) => {
-        skills = list || [];
-        if (tab === 'skills') draw();
-      });
-      return [h('h2', 'Skills'), h('p.set-note', 'Cargando…')];
-    }
     return [
       h('h2', 'Skills para crear guiones'),
       h(
         'p.set-intro',
         'Un skill es un archivo de instrucciones para tu asistente de IA (Claude y otros). Con él, el asistente convierte cualquier texto en un guion con musicalidad listo para TeleProm, sin cambiar ni una palabra.'
       ),
-      skills.map((s) =>
+      (skills || []).map((s) =>
         h(
           'div.skill',
           h('div.skill-head', h('div.fmt', { style: { '--c': '#7C5CF6' } }, 'SKILL'), h('div', h('div.skill-name', s.name), h('div.skill-files', (s.files || []).join(' · ')))),
@@ -295,12 +330,6 @@
   }
 
   function aboutTab() {
-    if (!info) {
-      TP.native.call('app.info').then((i) => {
-        info = i || {};
-        if (tab === 'about') draw();
-      });
-    }
     const keys = [
       ['Espacio', 'Reproducir o pausar'],
       ['↑ ↓', 'Más rápido o más lento (con ⇧, de diez en diez)'],
@@ -316,7 +345,7 @@
     return [
       h(
         'div.about',
-        h('img', { src: 'icon.png', alt: '' }),
+        logo,
         h('div.about-name', h('h2', 'TeleProm'), h('div.set-hint', 'Versión ' + ((info && info.version) || '…'))),
         // The native updater answers with its own window: a newer version to install, or that this one is the latest.
         h('button.btn.outline.small', { onclick: () => TP.native.call('updates.check') }, 'Buscar actualizaciones…')
@@ -336,33 +365,24 @@
   function draw() {
     if (!back) return;
     const body = { prompter: prompterTab, voice: voiceTab, folders: foldersTab, claude: claudeTab, skills: skillsTab, about: aboutTab }[tab]();
-    const pane = back.querySelector('.set-pane');
-    const scroll = pane ? pane.scrollTop : 0;
-    back.replaceChildren(
-      h(
-        'div.settings',
-        h(
-          'nav.set-nav',
-          h('button.iconbtn.set-close', { onclick: St.close, title: 'Cerrar' }, icon('close', 18)),
-          TABS.map((t) =>
-            h(
-              'button.set-tab' + (tab === t.id ? '.on' : ''),
-              {
-                onclick: () => {
-                  tab = t.id;
-                  draw();
-                  back.querySelector('.set-pane').scrollTop = 0;
-                },
-              },
-              icon(t.icon, 17),
-              t.label
-            )
-          )
-        ),
-        h('div.set-pane', body)
-      )
-    );
-    back.querySelector('.set-pane').scrollTop = scroll;
+    // The window stays; only the content of the pane changes. Building it again would replay
+    // its entrance (from transparent) on every click, and show what is behind for an instant.
+    if (!pane) {
+      pane = h('div.set-pane');
+      tabButtons = TABS.map((t) => h('button.set-tab', { onclick: () => show(t.id) }, icon(t.icon, 17), t.label));
+      back.append(h('div.settings', h('nav.set-nav', h('button.iconbtn.set-close', { onclick: St.close, title: 'Cerrar' }, icon('close', 18)), tabButtons), pane));
+    }
+    TABS.forEach((t, i) => tabButtons[i].classList.toggle('on', t.id === tab));
+    const scroll = shown === tab ? pane.scrollTop : 0;
+    pane.replaceChildren(...body.flat().filter(Boolean));
+    pane.scrollTop = scroll;
+    shown = tab;
+  }
+
+  function show(id) {
+    if (id === tab) return;
+    tab = id;
+    draw();
   }
 
   St.open = function (which) {
@@ -370,13 +390,17 @@
     if (back) return draw();
     back = h('div.backdrop.settings-back', { onmousedown: (e) => e.target === back && St.close() });
     document.getElementById('overlays').append(back);
+    // Asked for now, so each section is complete the first time it is shown.
+    loadSkills();
+    loadInfo();
+    TP.onboarding.status();
     draw();
   };
 
   St.close = function () {
     if (back) back.remove();
-    back = null;
-    claude = null; // checked again the next time the tab is shown
+    back = pane = shown = null;
+    stale = true;
     if (!TP.prompter.open) TP.library.render();
   };
 
