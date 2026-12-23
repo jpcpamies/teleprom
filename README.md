@@ -181,4 +181,8 @@ Para probar «Adaptar» en la app sin cuenta de Claude, `scripts/fake-claude` ha
 TELEPROM_CLAUDE_BIN="$PWD/scripts/fake-claude" /Applications/TeleProm.app/Contents/MacOS/TeleProm
 ```
 
+## Licencia
+
+© 2026 Jordi Pàmies. Todos los derechos reservados. Puedes descargar y usar la app; ver [LICENSE](LICENSE).
+
 TeleProm no es un producto de Anthropic ni está avalado por ella.
