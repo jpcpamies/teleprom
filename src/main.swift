@@ -724,9 +724,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private var reading = false         // a script is on screen (the page says so)
     private var updateWaiting = false   // a new version was found while reading
 
+    /// Once the app runs from somewhere else the installer disk is no longer needed, and while it
+    /// stays mounted macOS lists the copy inside it as a second app. Sparkle's own mounts are hidden.
+    private func ejectInstallerDisk() {
+        let own = Bundle.main.bundleURL.resolvingSymlinksInPath().path
+        let name = Bundle.main.bundleURL.lastPathComponent
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsReadOnlyKey], options: [.skipHiddenVolumes]) ?? []
+            for volume in volumes where volume.path.hasPrefix("/Volumes/") && !own.hasPrefix(volume.path + "/") {
+                guard (try? volume.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true,
+                      Bundle(url: volume.appendingPathComponent(name))?.bundleIdentifier == id else { continue }
+                try? NSWorkspace.shared.unmountAndEjectDevice(at: volume)
+            }
+        }
+    }
+
     func applicationDidFinishLaunching(_ n: Notification) {
         // The updater starts its daily check here. Snapshot runs (development) stay offline.
         if argument("--snapshot") == nil {
+            ejectInstallerDisk()
             updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
         }
         buildMenu()

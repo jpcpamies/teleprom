@@ -6,6 +6,7 @@
 - La versión adaptada se guarda en la carpeta «Adaptados con Claude», dentro de la carpeta de guiones del original; un texto pegado con «+» se adapta en la primera carpeta de guiones añadida. Las adaptaciones hechas con la 0.1.4 («Nombre - TeleProm.html») se enlazan solas con su original.
 - Marca «Musicalidad» en la biblioteca para cada guion con marcas, también los HTML que ya las tenían, y un filtro «Musicalidad» junto a los formatos.
 - Ajustes cambia de sección sin destellos: la ventana se queda quieta y solo cambia el contenido. Lo mismo al pasar de paso en la guía de bienvenida.
+- Al abrir TeleProm desde Aplicaciones, el disco de instalación se expulsa solo.
 
 ## 0.1.5 — 2026-12-21
 
