@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.6 — 2026-12-27
 
 - Icono nuevo: un guion de cristal que avanza sobre el borde de un planeta. Su dibujo acompaña al nombre en la biblioteca.
 - Un guion adaptado con Claude queda adaptado: la biblioteca muestra su versión adaptada en lugar del original, y abrirlo de nuevo la abre directamente, sin volver a pulsar «Adaptar». Si se borra la versión adaptada, el original vuelve tal cual.
