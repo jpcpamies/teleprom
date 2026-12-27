@@ -7,6 +7,8 @@
 - Marca «Musicalidad» en la biblioteca para cada guion con marcas, también los HTML que ya las tenían, y un filtro «Musicalidad» junto a los formatos.
 - Ajustes cambia de sección sin destellos: la ventana se queda quieta y solo cambia el contenido. Lo mismo al pasar de paso en la guía de bienvenida.
 - Al abrir TeleProm desde Aplicaciones, el disco de instalación se expulsa solo.
+- Modo oscuro: la biblioteca, los ajustes y la guía de bienvenida siguen el aspecto del Mac, también si cambia con la app abierta. El teleprompter conserva sus tres modos de color, que eliges tú.
+- Menús más limpios: sin iconos y con todo el texto alineado a la izquierda. El menú TeleProm dice qué versión tienes.
 
 ## 0.1.5 — 2026-12-21
 

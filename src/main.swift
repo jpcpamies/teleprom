@@ -16,7 +16,7 @@
 //   a day, and installs it from its own window. Feed and public key are in Info.plist.
 //
 // Development helpers:
-//   TeleProm --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json]   (prints window.__out)
+//   TeleProm --snapshot out.png [--delay 2.5] [--eval "js"] [--state file.json] [--appearance dark]   (prints window.__out)
 // loads the app, optionally runs some JavaScript, writes a PNG of the web view and quits.
 //   TELEPROM_CLAUDE_BIN=/path/to/fake-claude   uses that executable instead of the real `claude`.
 import AppKit
@@ -761,6 +761,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         webView.uiDelegate = self
         if #available(macOS 13.3, *) { webView.isInspectable = true }
 
+        if webView.responds(to: NSSelectorFromString("_setDrawsBackground:")) { webView.setValue(false, forKey: "drawsBackground") }
+        // Pictures are light unless asked for; the app itself follows the system.
+        if argument("--snapshot") != nil { NSApp.appearance = NSAppearance(named: argument("--appearance") == "dark" ? .darkAqua : .aqua) }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 800),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
@@ -768,7 +771,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 880, height: 560)
-        window.backgroundColor = .white
+        // The same grounds as --bg in app.css, so nothing flashes white before the page is drawn.
+        window.backgroundColor = NSColor(name: nil) { look in
+            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(srgbRed: 33 / 255, green: 33 / 255, blue: 33 / 255, alpha: 1) : .white
+        }
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.fullScreenPrimary)
         // The page fills the whole window, title bar included, so a web view alone would swallow
@@ -1084,8 +1090,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         // The updater enables and disables its own menu item; without it (snapshot runs) it stays off.
         let checkForUpdates = item("Buscar actualizaciones…", #selector(SPUStandardUpdaterController.checkForUpdates(_:)))
         checkForUpdates.target = updates
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         add("TeleProm", [
             item("Acerca de TeleProm", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Versión \(version)", nil),
             checkForUpdates,
             .separator(),
             item("Ajustes…", #selector(openSettings), ","),
@@ -1153,6 +1161,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 }
 
+// macOS 26 puts icons on some menu items by itself and indents the rest: menus are text only.
+UserDefaults.standard.register(defaults: ["NSMenuEnableActionImages": false])
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
