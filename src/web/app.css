@@ -201,7 +201,8 @@ input, select, textarea { font: inherit; color: inherit; }
 #library { display: flex; }
 .side { width: 264px; flex: none; background: var(--side); display: flex; flex-direction: column; border-right: 1px solid var(--line-soft); }
 .side-top { height: 50px; flex: none; }
-.brand { padding: 3px 18px 15px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 18px 14px; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+.brand .logo { height: 24px; flex: none; }
 .side-scroll { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
 .side-foot { padding: 8px; border-top: 1px solid var(--line-soft); }
 .side-item { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 10px; color: var(--t2); }

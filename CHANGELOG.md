@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Icono nuevo: un guion de cristal que avanza sobre el borde de un planeta. Su dibujo acompaña al nombre en la biblioteca.
 - Un guion adaptado con Claude queda adaptado: la biblioteca muestra su versión adaptada en lugar del original, y abrirlo de nuevo la abre directamente, sin volver a pulsar «Adaptar». Si se borra la versión adaptada, el original vuelve tal cual.
 - La versión adaptada se guarda en la carpeta «Adaptados con Claude», dentro de la carpeta de guiones del original; un texto pegado con «+» se adapta en la primera carpeta de guiones añadida. Las adaptaciones hechas con la 0.1.4 («Nombre - TeleProm.html») se enlazan solas con su original.
 - Marca «Musicalidad» en la biblioteca para cada guion con marcas, también los HTML que ya las tenían, y un filtro «Musicalidad» junto a los formatos.
